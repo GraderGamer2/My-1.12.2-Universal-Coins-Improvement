@@ -33,9 +33,13 @@ public class ItemUCCard extends Item {
         NBTTagCompound tag = stack.getTagCompound();
         if (tag == null) {
             tooltip.add(I18n.translateToLocal("item.card.warning"));
-        } else if (world == null || !world.isRemote || !CardBalanceTooltip.append(tag.getString("Account"), tooltip)) {
-            tooltip.add(tag.getString("Name"));
-            tooltip.add(tag.getString("Account"));
+            return;
+        }
+        String account = tag.getString("Account");
+        tooltip.add(tag.getString("Name"));
+        tooltip.add(account);
+        if (world != null && world.isRemote) {
+            CardBalanceTooltip.append(account, tag.getString("Owner"), tooltip);
         }
     }
 

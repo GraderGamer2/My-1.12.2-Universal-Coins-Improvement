@@ -1,9 +1,10 @@
 {
+  "priceRevision": 1,
   "historyLimit": 100,
   "excludedItems": [],
   "banners": {
     "weapons": {
-      "coins": 1500,
+      "coins": 3000,
       "sRate": 500,
       "aRate": 1500,
       "sPity": 60,
@@ -76,7 +77,7 @@
       }
     },
     "modded": {
-      "coins": 4000,
+      "coins": 5000,
       "sRate": 50,
       "aRate": 1395,
       "sPity": 60,
@@ -102,7 +103,7 @@
       }
     },
     "relics": {
-      "coins": 2000,
+      "coins": 5000,
       "sRate": 50,
       "aRate": 1395,
       "sPity": 60,
@@ -130,7 +131,7 @@
       }
     },
     "expedition": {
-      "coins": 2750,
+      "coins": 4000,
       "sRate": 50,
       "aRate": 1395,
       "sPity": 60,

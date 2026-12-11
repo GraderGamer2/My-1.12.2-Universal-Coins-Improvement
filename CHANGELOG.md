@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.2-0.10.3
+
+- Set Normal Weapons & Tools to 3,000 coins, Miscellaneous Modded and Relic Caches to 5,000 coins each, and Expedition Supply Packs to 4,000 coins per pull.
+- Update the previous default prices in existing research configs on their first load. Custom prices carry over.
+- Show the holder name, account ID, and live balance together in one UC Card or Ender Card tooltip.
+
 ## 1.12.2-0.10.2
 
 - Village vendors stock valid item variants and replace invalid saved offers when loaded. Valid dark oak and grass use their normal item models.

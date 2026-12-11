@@ -47,6 +47,8 @@ chat.warning.private=Block is private. Owner access only.
 #####
 item.card.balance=Account balance:
 item.card.hover_balance=%s coins
+item.card.hover_loading=Loading balance...
+item.card.hover_unavailable=Balance unavailable
 item.card.warning=Card not activated. Right click to activate.
 item.card.deposit=Deposited
 

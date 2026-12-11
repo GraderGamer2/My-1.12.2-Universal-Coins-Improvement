@@ -19,8 +19,10 @@ import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.Item;
@@ -40,6 +42,7 @@ import universalcoins.research.ResearchRewards.Tier;
 final class ResearchConfig {
     static final int MAX_HISTORY = 100;
     private static final int MAX_CONFIG_ENTRIES = 2048;
+    private static final int PRICE_REVISION = 1;
     private static final Logger LOGGER = LogManager.getLogger("Universal Coins Research");
     private static final String DEFAULTS = "/assets/universalcoins/research/defaults.json";
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
@@ -69,6 +72,7 @@ final class ResearchConfig {
                 document = new JsonParser().parse(reader).getAsJsonObject();
             }
             boolean upgraded = addRelicsToLegacyConfig(document);
+            upgraded |= upgradePriceDefaults(document);
             active = new ResearchConfig(JSON.fromJson(document, ConfigFile.class));
             if (upgraded) {
                 saveUpgradedConfig(path, document);
@@ -96,6 +100,34 @@ final class ResearchConfig {
         return true;
     }
 
+    static boolean upgradePriceDefaults(JsonObject document) {
+        JsonElement revision = document.get("priceRevision");
+        if (revision != null && revision.isJsonPrimitive() && revision.getAsJsonPrimitive().isNumber()
+                && revision.getAsDouble() >= PRICE_REVISION) {
+            return false;
+        }
+        JsonObject banners = document.getAsJsonObject("banners");
+        if (banners == null) {
+            return false;
+        }
+        replaceOldPrice(banners, ResearchBanner.WEAPONS, 1_500, 3_000);
+        replaceOldPrice(banners, ResearchBanner.MODDED, 4_000, 5_000);
+        replaceOldPrice(banners, ResearchBanner.RELICS, 2_000, 5_000);
+        replaceOldPrice(banners, ResearchBanner.EXPEDITION, 2_750, 4_000);
+        document.addProperty("priceRevision", PRICE_REVISION);
+        return true;
+    }
+
+    private static void replaceOldPrice(JsonObject banners, ResearchBanner banner, int previous, int replacement) {
+        JsonElement entry = banners.get(banner.id);
+        if (entry != null && entry.isJsonObject()) {
+            JsonObject settings = entry.getAsJsonObject();
+            if (new JsonPrimitive(previous).equals(settings.get("coins"))) {
+                settings.addProperty("coins", replacement);
+            }
+        }
+    }
+
     private static void saveUpgradedConfig(Path path, JsonObject document) {
         try {
             Path temporary = Files.createTempFile(path.getParent(), "universalcoins-research-", ".tmp");
@@ -110,7 +142,7 @@ final class ResearchConfig {
                 Files.deleteIfExists(temporary);
             }
         } catch (IOException ex) {
-            LOGGER.warn("Could not save the Relic Cache defaults to {}. Using them for this session.", path, ex);
+            LOGGER.warn("Could not save the research config upgrade to {}. Using it for this session.", path, ex);
         }
     }
 

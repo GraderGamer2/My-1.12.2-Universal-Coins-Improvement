@@ -12,6 +12,8 @@ The new block and item are both `universalcoins:research_terminal`. Its horizont
 
 The bundled defaults live at `assets/universalcoins/research/defaults.json`. The server copies them to `config/universalcoins-research.json` only if the file is absent. A reboot loads changes. On upgrade from 0.10.0, a config containing `builder` gets the bundled `relics` section if it is missing. The legacy section stays in the config for downgrade compatibility. Old Builder entries keep their label in history, and their pity carries over to Relic Caches.
 
+On the first 0.10.3 load, the price upgrade replaces matching old defaults for Weapons & Tools, Miscellaneous Modded, Relic Caches, and Expedition Supply Packs. The saved `priceRevision` records that the upgrade ran. Other prices, odds, and reward tables carry over.
+
 - Banner IDs are `weapons`, `abilities`, `rocketry`, `modded`, `relics`, and `expedition`.
 - Each banner accepts `enabled`, `coins`, `sRate`, `aRate`, `sPity`, and `aPity`. Rates are basis points out of 10,000. Rank B takes the remainder.
 - The `tiers` object has `S`, `A`, and `B` entry arrays. An entry has a unique `id`, a relative `weight`, and one to four `items`. Each item has a namespaced `item` ID, optional `meta`, and optional `min` and `max` quantities. Set `optional` on an item to skip its entire entry when it is absent. Configuring an invalid required item or leaving any tier empty disables the banner.
@@ -23,7 +25,7 @@ The bundled defaults live at `assets/universalcoins/research/defaults.json`. The
 
 The menu validates the current server-side container, terminal block, player, distance, session, and next request number. The card slot uses the same existing Universal Accounts account number and verifies its owner. The inventory plan reserves all outputs and physical change before the account debit and inventory update. Failed capacity checks keep the same pending rolls for that banner so a repeated attempt cannot reroll for free.
 
-Card tooltips request the signed-in player's own bank balance. The server answers privately, and the client shows the amount when the hovered card matches that account. The tooltip refreshes once a second while viewed.
+Card tooltips show the saved holder name and account ID. A separate line on the same tooltip shows the balance as it loads and refreshes. The server answers privately, and the client shows the amount when the hovered card matches that account. The tooltip refreshes once a second while viewed.
 
 The purchase uses one in-game payment source for the entire batch. Pity, history, the saved card slot, and any pending roll seed live in the player's Forge-persisted NBT under `universalcoins:research`. Cards and inventory are saved with the player. Card balances use the original separate Universal Accounts world data. Normal saving and restart preserve both, and a process or disk failure between the two files can still split a card transaction.
 

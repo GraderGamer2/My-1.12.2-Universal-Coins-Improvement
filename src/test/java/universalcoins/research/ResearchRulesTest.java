@@ -68,12 +68,33 @@ public class ResearchRulesTest {
         assertTrue(ResearchConfig.addRelicsToLegacyConfig(config));
         JsonObject banners = config.getAsJsonObject("banners");
         JsonObject relics = banners.getAsJsonObject(ResearchBanner.RELICS.id);
-        assertEquals(2000, relics.get("coins").getAsInt());
+        assertEquals(5000, relics.get("coins").getAsInt());
         assertEquals(1234, banners.getAsJsonObject("weapons").get("coins").getAsInt());
         assertEquals(3100, banners.getAsJsonObject("builder").get("coins").getAsInt());
         relics.addProperty("coins", 1800);
         assertFalse(ResearchConfig.addRelicsToLegacyConfig(config));
+        assertTrue(ResearchConfig.upgradePriceDefaults(config));
         assertEquals(1800, banners.getAsJsonObject("relics").get("coins").getAsInt());
+        assertEquals(1234, banners.getAsJsonObject("weapons").get("coins").getAsInt());
+    }
+
+    @Test
+    public void upgradeRepricesOldDefaultsOnlyOnce() {
+        JsonObject config = new JsonParser().parse("{\"banners\":{\"weapons\":{\"coins\":1500},"
+                + "\"modded\":{\"coins\":4000},\"relics\":{\"coins\":2000},\"expedition\":{\"coins\":2750},"
+                + "\"abilities\":{\"coins\":5000},\"rocketry\":{\"coins\":4000}}}").getAsJsonObject();
+        assertTrue(ResearchConfig.upgradePriceDefaults(config));
+        JsonObject banners = config.getAsJsonObject("banners");
+        assertEquals(3000, banners.getAsJsonObject("weapons").get("coins").getAsInt());
+        assertEquals(5000, banners.getAsJsonObject("modded").get("coins").getAsInt());
+        assertEquals(5000, banners.getAsJsonObject("relics").get("coins").getAsInt());
+        assertEquals(4000, banners.getAsJsonObject("expedition").get("coins").getAsInt());
+        assertEquals(5000, banners.getAsJsonObject("abilities").get("coins").getAsInt());
+        assertEquals(4000, banners.getAsJsonObject("rocketry").get("coins").getAsInt());
+
+        banners.getAsJsonObject("weapons").addProperty("coins", 1500);
+        assertFalse(ResearchConfig.upgradePriceDefaults(config));
+        assertEquals(1500, banners.getAsJsonObject("weapons").get("coins").getAsInt());
     }
 
     @Test

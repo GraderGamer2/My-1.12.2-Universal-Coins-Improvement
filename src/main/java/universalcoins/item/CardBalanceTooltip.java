@@ -29,10 +29,11 @@ public final class CardBalanceTooltip {
 
     private CardBalanceTooltip() {}
 
-    static boolean append(String cardAccount, List<String> tooltip) {
-        NetHandlerPlayClient current = Minecraft.getMinecraft().getConnection();
+    static void append(String cardAccount, String owner, List<String> tooltip) {
+        Minecraft client = Minecraft.getMinecraft();
+        NetHandlerPlayClient current = client.getConnection();
         if (current == null || cardAccount.isEmpty()) {
-            return false;
+            return;
         }
         useConnection(current);
 
@@ -42,11 +43,13 @@ public final class CardBalanceTooltip {
             lastRequest = now;
             UniversalCoins.snw.sendToServer(new CardBalanceMessage.Request());
         }
-        if (amount.isEmpty() || !account.equals(cardAccount) || now - received > MAX_AGE) {
-            return false;
+        boolean fresh = received != 0 && now - received <= MAX_AGE;
+        if (fresh && account.equals(cardAccount) && !amount.isEmpty()) {
+            tooltip.add(TextFormatting.GOLD + I18n.format("item.card.hover_balance", amount));
+        } else if (client.player != null && owner.equals(client.player.getCachedUniqueIdString())) {
+            String status = fresh ? "item.card.hover_unavailable" : "item.card.hover_loading";
+            tooltip.add(TextFormatting.GRAY + I18n.format(status));
         }
-        tooltip.add(TextFormatting.GOLD + I18n.format("item.card.hover_balance", amount));
-        return true;
     }
 
     public static void receive(INetHandler source, String playerAccount, long balance) {
@@ -66,6 +69,7 @@ public final class CardBalanceTooltip {
             account = "";
             amount = "";
             requested = false;
+            received = 0;
         }
     }
 }
