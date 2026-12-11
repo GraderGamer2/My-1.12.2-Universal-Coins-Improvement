@@ -61,6 +61,10 @@ public final class ResearchScreen extends GuiContainer {
     private int waitTicks;
     private boolean pending;
     private boolean cardPayment;
+    private String coinsLabel = "";
+    private String cardLabel = "";
+    private String oddsLabel = "";
+    private String pityLabel = "";
 
     public ResearchScreen(ResearchMenu menu) {
         super(menu);
@@ -181,6 +185,27 @@ public final class ResearchScreen extends GuiContainer {
         pullTen.displayString = price == 0 ? I18n.format("research.pull.ten") : I18n.format("research.pull.price.ten", coins(10L * price));
         previous.enabled = ready && page != null && page.page > 0;
         next.enabled = ready && page != null && (page.page + 1) * ResearchView.PAGE_SIZE < page.total;
+        refreshLabels(info);
+    }
+
+    private void refreshLabels(BannerInfo info) {
+        coinsLabel = view == null ? "" : I18n.format("research.balance.coins", coins(view.coins));
+        if (view == null) {
+            cardLabel = "";
+        } else if (view.card >= 0) {
+            cardLabel = I18n.format("research.balance.card", coins(view.card));
+        } else {
+            cardLabel = I18n.format(view.hasCard ? "research.card.invalid" : "research.card.insert");
+        }
+
+        if (info == null || !info.unavailable.isEmpty()) {
+            oddsLabel = "";
+            pityLabel = "";
+        } else {
+            oddsLabel = I18n.format("research.odds", rate(info.odds.sRate), rate(info.odds.aRate),
+                    rate(ResearchOdds.SCALE - info.odds.sRate - info.odds.aRate));
+            pityLabel = I18n.format("research.pity", info.sinceS, info.odds.sPity, info.sinceA, info.odds.aPity);
+        }
     }
 
     private BannerInfo banner() {
@@ -260,20 +285,10 @@ public final class ResearchScreen extends GuiContainer {
         fontRenderer.drawString(I18n.format("research.title"), 9, 9, TITLE);
         fontRenderer.drawString(fontRenderer.trimStringToWidth(I18n.format(selected.text("name")), 182), 9, 66, TITLE);
         BannerInfo info = banner();
-        if (info != null && info.unavailable.isEmpty()) {
-            fontRenderer.drawString(I18n.format("research.odds", rate(info.odds.sRate), rate(info.odds.aRate),
-                    rate(ResearchOdds.SCALE - info.odds.sRate - info.odds.aRate)), 9, 78, LABEL);
-            fontRenderer.drawString(I18n.format("research.pity", info.sinceS, info.odds.sPity, info.sinceA, info.odds.aPity),
-                    9, 89, ACCENT);
-        }
-
-        if (view != null) {
-            fontRenderer.drawString(fontRenderer.trimStringToWidth(I18n.format("research.balance.coins", coins(view.coins)), 75),
-                    196, 66, TITLE);
-            String card = view.card >= 0 ? I18n.format("research.balance.card", coins(view.card))
-                    : I18n.format(view.hasCard ? "research.card.invalid" : "research.card.insert");
-            fontRenderer.drawString(fontRenderer.trimStringToWidth(card, 75), 196, 77, LABEL);
-        }
+        fontRenderer.drawString(oddsLabel, 9, 78, LABEL);
+        fontRenderer.drawString(pityLabel, 9, 89, ACCENT);
+        fontRenderer.drawString(fontRenderer.trimStringToWidth(coinsLabel, 75), 196, 66, TITLE);
+        fontRenderer.drawString(fontRenderer.trimStringToWidth(cardLabel, 75), 196, 77, LABEL);
 
         if (page != null) {
             if (page.type != PageType.POOL) {

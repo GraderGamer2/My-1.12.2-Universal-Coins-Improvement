@@ -7,8 +7,9 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import universalcoins.UniversalCoins;
+import universalcoins.item.ItemUCCard;
+import universalcoins.util.CoinUtils;
 import universalcoins.util.UniversalAccounts;
 
 final class ResearchPayment {
@@ -19,22 +20,11 @@ final class ResearchPayment {
     private ResearchPayment() {}
 
     static boolean isCard(ItemStack stack) {
-        Item item = stack.getItem();
-        return item == UniversalCoins.Items.uc_card || item == UniversalCoins.Items.ender_card;
+        return ItemUCCard.isCard(stack);
     }
 
     static String account(EntityPlayer player, ItemStack card) {
-        NBTTagCompound tag = card.getTagCompound();
-        if (!isCard(card) || tag == null || card.getCount() != 1) {
-            return "";
-        }
-        String uuid = player.getPersistentID().toString();
-        String account = tag.getString("Account");
-        if (uuid.equals(tag.getString("Owner")) && !account.isEmpty()
-                && account.equals(UniversalAccounts.getInstance().getPlayerAccount(uuid))) {
-            return account;
-        }
-        return "";
+        return ItemUCCard.linkedAccount(player, card);
     }
 
     static long cardBalance(String account) {
@@ -42,15 +32,9 @@ final class ResearchPayment {
     }
 
     static long coinBalance(EntityPlayer player) {
-        Item[] types = coinItems();
         long total = 0;
         for (ItemStack stack : player.inventory.mainInventory) {
-            for (int i = 0; i < types.length; i++) {
-                if (stack.getItem() == types[i]) {
-                    total += (long) stack.getCount() * coinValue(i);
-                    break;
-                }
-            }
+            total += (long) stack.getCount() * CoinUtils.getCoinValue(stack);
         }
         return total;
     }
@@ -59,13 +43,9 @@ final class ResearchPayment {
         if (cost <= 0) {
             throw new IllegalArgumentException("Cost must be positive");
         }
-        Item[] types = coinItems();
-        List<Coin> denominations = new ArrayList<>(types.length);
-        for (int i = 0; i < types.length; i++) {
-            int value = coinValue(i);
-            if (value > 0) {
-                denominations.add(new Coin(types[i], value));
-            }
+        List<Coin> denominations = new ArrayList<>(CoinUtils.TIERS);
+        for (int tier = 0; tier < CoinUtils.TIERS; tier++) {
+            denominations.add(new Coin(CoinUtils.item(tier), UniversalCoins.coinValues[tier]));
         }
         denominations.sort(Comparator.comparingInt((Coin coin) -> coin.value).reversed());
 
@@ -121,16 +101,6 @@ final class ResearchPayment {
             }
         }
         return change == 0;
-    }
-
-    private static int coinValue(int index) {
-        int[] values = UniversalCoins.coinValues;
-        return index < values.length ? Math.max(0, values[index]) : 0;
-    }
-
-    private static Item[] coinItems() {
-        return new Item[] {UniversalCoins.Items.iron_coin, UniversalCoins.Items.gold_coin,
-                UniversalCoins.Items.emerald_coin, UniversalCoins.Items.diamond_coin, UniversalCoins.Items.obsidian_coin};
     }
 
     private static final class Coin {

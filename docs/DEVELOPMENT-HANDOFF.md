@@ -36,3 +36,12 @@ The packaged JAR started on dedicated Forge 14.23.5.2860 with Java 8, both alone
 For 0.10.1, nine unit tests passed. A dedicated Forge test verified all four corner ingots, all five coin denominations, the optional jetpack bundle, and upgrading an existing Builder config and pity counter. An integrated Forge client checked that both card tooltips show the formatted bank balance, refresh after a debit, and hide other accounts' balances.
 
 The full CleanroomMC, Java 25, and Celeritas client setup still needs an in-game check.
+
+## 1.12.2-0.10.2 maintenance
+
+- NPC vendors share the priced stock cache in UCItemPricer. Populate it from registered inventory variants. A village offer with invalid metadata is replaced when the vendor first loads. Existing valid offers retain their hourly rotation.
+- UCPriceFiles reads the existing per-mod CSV files and saves updated prices in their source files. Keep CSV keys in the registry-name and metadata format, including the full metadata value after the last dot.
+- ContainerMachine binds inventory slots and checks that a machine action belongs to the active container. Route new legacy machine packets through MachineMessages on the server thread.
+- Preserve the legacy account keys and bank card tags. The ATM keeps the withdrawal account until the queued coins are dispensed or the unclaimed amount has been credited back.
+
+The 0.10.2 maintenance fixture verified village generation with equal markups and a one-item catalog, invalid NPC stock repair, metadata and high-level enchantment pricing, CSV round trips, whole-lot vendor purchases, correct change, ATM refunds and card reissues, and offhand card activation. A running Forge client rendered dark oak and grass in the vending blocks and displayed the Research Terminal with its live payment balances and pity.

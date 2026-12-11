@@ -1,16 +1,10 @@
 package universalcoins.net;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.FMLLog;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
-import net.minecraftforge.fml.relauncher.Side;
 import universalcoins.tileentity.TileATM;
 import universalcoins.tileentity.TilePackager;
 import universalcoins.tileentity.TilePowerReceiver;
@@ -18,6 +12,14 @@ import universalcoins.tileentity.TilePowerTransmitter;
 import universalcoins.tileentity.TileSignal;
 import universalcoins.tileentity.TileTradeStation;
 import universalcoins.tileentity.TileVendor;
+import universalcoins.tileentity.TileProtected;
+import net.minecraft.inventory.Container;
+import universalcoins.container.ContainerVendor;
+import universalcoins.container.ContainerVendorBuy;
+import universalcoins.container.ContainerVendorSell;
+import universalcoins.gui.VendorBuyGUI;
+import universalcoins.gui.VendorGUI;
+import universalcoins.gui.VendorSellGUI;
 
 public class UCButtonMessage implements IMessage, IMessageHandler<UCButtonMessage, IMessage> {
 	private int x, y, z, buttonId;
@@ -52,50 +54,40 @@ public class UCButtonMessage implements IMessage, IMessageHandler<UCButtonMessag
 		this.shiftPressed = buf.readBoolean();
 	}
 
-	public IMessage onMessage(final UCButtonMessage message, final MessageContext ctx) {
-		Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				processMessage(message, ctx);
+	@Override
+	public IMessage onMessage(UCButtonMessage message, MessageContext context) {
+		MachineMessages.onServer(context, player -> {
+			TileProtected tile = MachineMessages.openMachine(player, message.x, message.y, message.z);
+			int button = message.buttonId;
+			boolean shift = message.shiftPressed;
+			if (tile instanceof TileTradeStation) {
+				((TileTradeStation) tile).onButtonPressed(button, shift);
+			} else if (tile instanceof TileATM) {
+				((TileATM) tile).onButtonPressed(button);
+			} else if (tile instanceof TileSignal) {
+				((TileSignal) tile).onButtonPressed(button, shift);
+			} else if (tile instanceof TilePackager) {
+				((TilePackager) tile).onButtonPressed(button, shift);
+			} else if (tile instanceof TileVendor && canUseVendorButton(player, (TileVendor) tile, button)) {
+				((TileVendor) tile).onButtonPressed(button, shift);
+			} else if (tile instanceof TilePowerReceiver) {
+				((TilePowerReceiver) tile).onButtonPressed(button, shift);
+			} else if (tile instanceof TilePowerTransmitter) {
+				((TilePowerTransmitter) tile).onButtonPressed(button, shift);
 			}
-		};
-		if (ctx.side == Side.CLIENT) {
-			Minecraft.getMinecraft().addScheduledTask(task);
-		} else if (ctx.side == Side.SERVER) {
-			EntityPlayerMP playerEntity = ctx.getServerHandler().player;
-			if (playerEntity == null) {
-				FMLLog.warning("onMessage-server: Player is null");
-				return null;
-			}
-			playerEntity.getServerWorld().addScheduledTask(task);
-		}
+		});
 		return null;
 	}
 
-	private void processMessage(UCButtonMessage message, final MessageContext ctx) {
-		World world = ctx.getServerHandler().player.world;
-
-		TileEntity tileEntity = world.getTileEntity(new BlockPos(message.x, message.y, message.z));
-		if (tileEntity instanceof TileTradeStation) {
-			((TileTradeStation) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
+	private static boolean canUseVendorButton(EntityPlayerMP player, TileVendor vendor, int button) {
+		Container menu = player.openContainer;
+		if (menu instanceof ContainerVendor) {
+			return player.getName().equals(vendor.blockOwner)
+					&& (button == VendorGUI.idModeButton
+						|| button >= VendorGUI.idIronCoinBtn && button <= VendorGUI.idtcpButton);
 		}
-		if (tileEntity instanceof TileATM) {
-			((TileATM) tileEntity).onButtonPressed(message.buttonId);
-		}
-		if (tileEntity instanceof TileSignal) {
-			((TileSignal) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
-		}
-		if (tileEntity instanceof TilePackager) {
-			((TilePackager) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
-		}
-		if (tileEntity instanceof TileVendor) {
-			((TileVendor) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
-		}
-		if (tileEntity instanceof TilePowerReceiver) {
-			((TilePowerReceiver) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
-		}
-		if (tileEntity instanceof TilePowerTransmitter) {
-			((TilePowerTransmitter) tileEntity).onButtonPressed(message.buttonId, message.shiftPressed);
-		}
+		boolean coinButton = button >= VendorBuyGUI.idIronCoinBtn && button <= VendorBuyGUI.idObsidianCoinBtn;
+		return vendor.sellMode && menu instanceof ContainerVendorSell && (coinButton || button == VendorSellGUI.idBuyButton)
+				|| !vendor.sellMode && menu instanceof ContainerVendorBuy && (coinButton || button == VendorBuyGUI.idSellButton);
 	}
 }

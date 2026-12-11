@@ -2,45 +2,26 @@ package universalcoins.container;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import universalcoins.tileentity.TileSignal;
 
-public class ContainerSignal extends Container {
-	private TileSignal tEntity;
+public class ContainerSignal extends ContainerMachine<TileSignal> {
 	private int lastDuration;
 	private int lastFee;
 	private int lastCoinSum;
 	private boolean lastCanProvidePower;
 
 	public ContainerSignal(InventoryPlayer inventoryPlayer, TileSignal tileEntity) {
-		tEntity = tileEntity;
+		super(inventoryPlayer, tileEntity);
 		// the Slot constructor takes the IInventory and the slot number in that
 		// it binds to and the x-y coordinates it resides on-screen
-		addSlotToContainer(new UCSlotOutput(tEntity, tEntity.itemOutputSlot, 148, 73));
+		addSlotToContainer(new UCSlotOutput(tile, tile.itemOutputSlot, 148, 73));
 
 		// commonly used vanilla code that adds the player's inventory
-		bindPlayerInventory(inventoryPlayer);
-	}
-
-	@Override
-	public boolean canInteractWith(EntityPlayer player) {
-		return tEntity.isUsableByPlayer(player);
-	}
-
-	void bindPlayerInventory(InventoryPlayer inventoryPlayer) {
-		for (int i = 0; i < 3; i++) {
-			for (int j = 0; j < 9; j++) {
-				addSlotToContainer(new Slot(inventoryPlayer, j + i * 9 + 9, 8 + j * 18, 108 + i * 18));
-			}
-		}
-
-		for (int i = 0; i < 9; i++) {
-			addSlotToContainer(new Slot(inventoryPlayer, i, 8 + i * 18, 166));
-		}
+		bindPlayerInventory(8, 108);
 	}
 
 	@Override
@@ -75,15 +56,15 @@ public class ContainerSignal extends Container {
 	public void detectAndSendChanges() {
 		super.detectAndSendChanges();
 
-		if (this.lastCoinSum != tEntity.coinSum || this.lastDuration != tEntity.duration || this.lastFee != tEntity.fee
-				|| this.lastCanProvidePower != tEntity.canProvidePower) {
-			tEntity.updateTE();
+		if (this.lastCoinSum != tile.coinSum || this.lastDuration != tile.duration || this.lastFee != tile.fee
+				|| this.lastCanProvidePower != tile.canProvidePower) {
+			tile.updateTE();
 		}
 
-		this.lastCoinSum = tEntity.coinSum;
-		this.lastDuration = tEntity.duration;
-		this.lastFee = tEntity.fee;
-		this.lastCanProvidePower = tEntity.canProvidePower;
+		this.lastCoinSum = tile.coinSum;
+		this.lastDuration = tile.duration;
+		this.lastFee = tile.fee;
+		this.lastCanProvidePower = tile.canProvidePower;
 	}
 
 	@SideOnly(Side.CLIENT)

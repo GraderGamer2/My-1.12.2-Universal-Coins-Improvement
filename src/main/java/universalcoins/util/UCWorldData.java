@@ -4,7 +4,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraft.world.storage.WorldSavedData;
-import net.minecraft.world.storage.WorldSavedDataCallableSave;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import universalcoins.UniversalCoins;
 
@@ -37,7 +36,6 @@ public class UCWorldData extends WorldSavedData {
 	@Override
 	public NBTTagCompound writeToNBT(NBTTagCompound compound) {
 		compound.setTag(key, nbt);
-		this.markDirty();
 		return compound;
 	}
 

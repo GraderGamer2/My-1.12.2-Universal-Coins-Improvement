@@ -1,14 +1,12 @@
 package universalcoins.net;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import universalcoins.tileentity.TilePackager;
+import universalcoins.tileentity.TileProtected;
 
 public class UCPackagerServerMessage implements IMessage, IMessageHandler<UCPackagerServerMessage, IMessage> {
 	private int x, y, z;
@@ -45,13 +43,13 @@ public class UCPackagerServerMessage implements IMessage, IMessageHandler<UCPack
 	}
 
 	@Override
-	public IMessage onMessage(UCPackagerServerMessage message, MessageContext ctx) {
-		World world = ctx.getServerHandler().player.world;
-
-		TileEntity tileEntity = world.getTileEntity(new BlockPos(message.x, message.y, message.z));
-		if (tileEntity instanceof TilePackager) {
-			((TilePackager) tileEntity).playerLookup(message.packageTarget, message.tabPressed);
-		}
+	public IMessage onMessage(UCPackagerServerMessage message, MessageContext context) {
+		MachineMessages.onServer(context, player -> {
+			TileProtected tile = MachineMessages.openMachine(player, message.x, message.y, message.z);
+			if (tile instanceof TilePackager && message.packageTarget.length() <= 24) {
+				((TilePackager) tile).playerLookup(message.packageTarget, message.tabPressed);
+			}
+		});
 		return null;
 	}
 }

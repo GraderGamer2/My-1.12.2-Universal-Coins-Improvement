@@ -1,7 +1,6 @@
 package universalcoins;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -68,17 +67,16 @@ class GuiHandler implements IGuiHandler {
 			return new ContainerPackager(player.inventory, (TilePackager) tileEntity);
 		}
 		if (tileEntity instanceof TileVendor) {
-			if (player.getHeldItemMainhand() != ItemStack.EMPTY
-					&& player.getHeldItemMainhand().getItem() == UniversalCoins.Items.vendor_wrench) {
-				return new ContainerVendorWrench(player.inventory, (TileVendor) tileEntity);
+			TileVendor vendor = (TileVendor) tileEntity;
+			if (vendor.canUseWrench(player)) {
+				return new ContainerVendorWrench(player.inventory, vendor);
 			}
-			if (((TileVendor) tileEntity).blockOwner == null
-					|| ((TileVendor) tileEntity).blockOwner.contentEquals(player.getName())) {
-				return new ContainerVendor(player.inventory, (TileVendor) tileEntity);
-			} else if (((TileVendor) tileEntity).sellMode) {
-				return new ContainerVendorSell(player.inventory, (TileVendor) tileEntity);
+			if (player.getName().equals(vendor.blockOwner)) {
+				return new ContainerVendor(player.inventory, vendor);
+			} else if (vendor.sellMode) {
+				return new ContainerVendorSell(player.inventory, vendor);
 			} else
-				return new ContainerVendorBuy(player.inventory, (TileVendor) tileEntity);
+				return new ContainerVendorBuy(player.inventory, vendor);
 		}
 		if (tileEntity instanceof TilePowerTransmitter) {
 			return new ContainerPowerTransmitter(player.inventory, (TilePowerTransmitter) tileEntity);
@@ -112,17 +110,16 @@ class GuiHandler implements IGuiHandler {
 			return new PackagerGUI(player.inventory, (TilePackager) tileEntity);
 		}
 		if (tileEntity instanceof TileVendor) {
-			if (player.getHeldItemMainhand() != ItemStack.EMPTY
-					&& player.getHeldItemMainhand().getItem() == UniversalCoins.Items.vendor_wrench) {
-				return new VendorWrenchGUI(player.inventory, (TileVendor) tileEntity);
+			TileVendor vendor = (TileVendor) tileEntity;
+			if (vendor.canUseWrench(player)) {
+				return new VendorWrenchGUI(player.inventory, vendor);
 			}
-			if (((TileVendor) tileEntity).blockOwner == null
-					|| ((TileVendor) tileEntity).blockOwner.contentEquals(player.getName())) {
-				return new VendorGUI(player.inventory, (TileVendor) tileEntity);
-			} else if (((TileVendor) tileEntity).sellMode) {
-				return new VendorSellGUI(player.inventory, (TileVendor) tileEntity);
+			if (player.getName().equals(vendor.blockOwner)) {
+				return new VendorGUI(player.inventory, vendor);
+			} else if (vendor.sellMode) {
+				return new VendorSellGUI(player.inventory, vendor);
 			} else
-				return new VendorBuyGUI(player.inventory, (TileVendor) tileEntity);
+				return new VendorBuyGUI(player.inventory, vendor);
 		}
 		if (tileEntity instanceof TileUCSign) {
 			return new UCSignEditGUI((TileUCSign) tileEntity);

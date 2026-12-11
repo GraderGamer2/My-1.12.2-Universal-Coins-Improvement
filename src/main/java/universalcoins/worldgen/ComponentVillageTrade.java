@@ -9,7 +9,6 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.world.World;
-import net.minecraft.world.gen.structure.MapGenStructureIO;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureVillagePieces;
@@ -24,7 +23,6 @@ public class ComponentVillageTrade extends StructureVillagePieces.Village {
 		super(startPiece, p5);
 		this.setCoordBaseMode(facing);
 		this.boundingBox = box;
-		MapGenStructureIO.registerStructureComponent(ComponentVillageTrade.class, "ViUT");
 	}
 
 	public static ComponentVillageTrade buildComponent(Start startPiece, List pieces, Random random, int p1, int p2,

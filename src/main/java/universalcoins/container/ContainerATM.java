@@ -1,13 +1,14 @@
 package universalcoins.container;
 
+import java.util.Objects;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import universalcoins.tileentity.TileATM;
 
-public class ContainerATM extends Container {
+public class ContainerATM extends ContainerMachine<TileATM> {
 	private String lastPlayerName;
 	private String lastPlayerUID;
 	private boolean lastInUse;
@@ -18,34 +19,16 @@ public class ContainerATM extends Container {
 	private String lastCardOwner;
 	private String lastAccountNumber;
 	private long lastAccountBalance;
-	private TileATM tEntity;
 
 	public ContainerATM(InventoryPlayer inventoryPlayer, TileATM tileEntity) {
-		tEntity = tileEntity;
+		super(inventoryPlayer, tileEntity);
 		// the Slot constructor takes the IInventory and the slot number in that
 		// it binds to and the x-y coordinates it resides on-screen
-		addSlotToContainer(new UCSlotCoinInput(tEntity, tEntity.itemCoinSlot, 172, 40));
-		addSlotToContainer(new UCSlotCard(tEntity, tEntity.itemCardSlot, 172, 60));
+		addSlotToContainer(new UCSlotCoinInput(tile, tile.itemCoinSlot, 172, 40));
+		addSlotToContainer(new UCSlotCard(tile, tile.itemCardSlot, 172, 60));
 
 		// commonly used vanilla code that adds the player's inventory
-		bindPlayerInventory(inventoryPlayer);
-	}
-
-	@Override
-	public boolean canInteractWith(EntityPlayer player) {
-		return tEntity.isUsableByPlayer(player);
-	}
-
-	void bindPlayerInventory(InventoryPlayer inventoryPlayer) {
-		for (int i = 0; i < 3; i++) {
-			for (int j = 0; j < 9; j++) {
-				addSlotToContainer(new Slot(inventoryPlayer, j + i * 9 + 9, 18 + j * 18, 119 + i * 18));
-			}
-		}
-
-		for (int i = 0; i < 9; i++) {
-			addSlotToContainer(new Slot(inventoryPlayer, i, 18 + i * 18, 177));
-		}
+		bindPlayerInventory(18, 119);
 	}
 
 	@Override
@@ -70,7 +53,7 @@ public class ContainerATM extends Container {
 			} else {
 				slot.onSlotChanged();
 			}
-			tEntity.fillCoinSlot();
+			tile.fillCoinSlot();
 		}
 		return itemstack;
 	}
@@ -81,29 +64,34 @@ public class ContainerATM extends Container {
 	public void detectAndSendChanges() {
 		super.detectAndSendChanges();
 
-		if (this.lastPlayerName != tEntity.playerName || this.lastPlayerUID != tEntity.playerUID
-				|| this.lastInUse != tEntity.inUse || this.lastDepositCoins != tEntity.depositCoins
-				|| this.lastWithdrawCoins != tEntity.withdrawCoins || this.lastAccountError != tEntity.accountError
-				|| this.lastCoinWithdrawalAmount != tEntity.coinWithdrawalAmount
-				|| this.lastCardOwner != tEntity.cardOwner || this.lastAccountNumber != tEntity.accountNumber
-				|| this.lastAccountBalance != tEntity.accountBalance) {
-			tEntity.updateTE();
+		if (!Objects.equals(lastPlayerName, tile.playerName) || !Objects.equals(lastPlayerUID, tile.playerUID)
+				|| this.lastInUse != tile.inUse || this.lastDepositCoins != tile.depositCoins
+				|| this.lastWithdrawCoins != tile.withdrawCoins || this.lastAccountError != tile.accountError
+				|| this.lastCoinWithdrawalAmount != tile.coinWithdrawalAmount
+				|| !Objects.equals(lastCardOwner, tile.cardOwner) || !Objects.equals(lastAccountNumber, tile.accountNumber)
+				|| this.lastAccountBalance != tile.accountBalance) {
+			tile.updateTE();
 		}
 
-		this.lastPlayerName = tEntity.playerName;
-		this.lastPlayerUID = tEntity.playerUID;
-		this.lastInUse = tEntity.inUse;
-		this.lastDepositCoins = tEntity.depositCoins;
-		this.lastWithdrawCoins = tEntity.withdrawCoins;
-		this.lastAccountError = tEntity.accountError;
-		this.lastCoinWithdrawalAmount = tEntity.coinWithdrawalAmount;
-		this.lastCardOwner = tEntity.cardOwner;
-		this.lastAccountNumber = tEntity.accountNumber;
-		this.lastAccountBalance = tEntity.accountBalance;
+		this.lastPlayerName = tile.playerName;
+		this.lastPlayerUID = tile.playerUID;
+		this.lastInUse = tile.inUse;
+		this.lastDepositCoins = tile.depositCoins;
+		this.lastWithdrawCoins = tile.withdrawCoins;
+		this.lastAccountError = tile.accountError;
+		this.lastCoinWithdrawalAmount = tile.coinWithdrawalAmount;
+		this.lastCardOwner = tile.cardOwner;
+		this.lastAccountNumber = tile.accountNumber;
+		this.lastAccountBalance = tile.accountBalance;
 
 	}
 
-	public void onContainerClosed(EntityPlayer par1EntityPlayer) {
-		this.tEntity.inUseCleanup();
+	@Override
+	public void onContainerClosed(EntityPlayer player) {
+		super.onContainerClosed(player);
+		if (!player.world.isRemote) {
+			tile.inUseCleanup();
+			clearContainer(player, player.world, tile);
+		}
 	}
 }

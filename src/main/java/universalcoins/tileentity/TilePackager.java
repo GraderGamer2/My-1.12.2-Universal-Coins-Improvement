@@ -37,9 +37,7 @@ public class TilePackager extends TileProtected implements IInventory {
 	public long coinSum = 0;
 	public boolean cardAvailable = false;
 	public String customName = "";
-	public String playerName = "";
 	public String packageTarget = "";
-	public boolean inUse = false;
 	public int packageSize = 0;
 	public int[] packageCost = { UniversalCoins.smallPackagePrice, UniversalCoins.medPackagePrice,
 			UniversalCoins.largePackagePrice };

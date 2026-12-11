@@ -1,17 +1,11 @@
 package universalcoins.net;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.FMLLog;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
-import net.minecraftforge.fml.relauncher.Side;
 import universalcoins.tileentity.TileATM;
+import universalcoins.tileentity.TileProtected;
 
 public class ATMWithdrawalMessage implements IMessage, IMessageHandler<ATMWithdrawalMessage, IMessage> {
 	private int x, y, z, withdrawalAmount;
@@ -43,32 +37,13 @@ public class ATMWithdrawalMessage implements IMessage, IMessageHandler<ATMWithdr
 	}
 
 	@Override
-	public IMessage onMessage(final ATMWithdrawalMessage message, final MessageContext ctx) {
-		Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				processMessage(message, ctx);
+	public IMessage onMessage(ATMWithdrawalMessage message, MessageContext context) {
+		MachineMessages.onServer(context, player -> {
+			TileProtected tile = MachineMessages.openMachine(player, message.x, message.y, message.z);
+			if (tile instanceof TileATM) {
+				((TileATM) tile).startCoinWithdrawal(message.withdrawalAmount);
 			}
-		};
-		if (ctx.side == Side.CLIENT) {
-			Minecraft.getMinecraft().addScheduledTask(task);
-		} else if (ctx.side == Side.SERVER) {
-			EntityPlayerMP playerEntity = ctx.getServerHandler().player;
-			if (playerEntity == null) {
-				FMLLog.log.warn("onMessage-server: Player is null");
-				return null;
-			}
-			playerEntity.getServerWorld().addScheduledTask(task);
-		}
+		});
 		return null;
-	}
-
-	private void processMessage(ATMWithdrawalMessage message, final MessageContext ctx) {
-		World world = ctx.getServerHandler().player.world;
-
-		TileEntity tileEntity = world.getTileEntity(new BlockPos(message.x, message.y, message.z));
-		if (tileEntity instanceof TileATM) {
-			((TileATM) tileEntity).startCoinWithdrawal(message.withdrawalAmount);
-		}
 	}
 }

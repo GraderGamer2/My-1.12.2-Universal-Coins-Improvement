@@ -1,33 +1,31 @@
 package universalcoins.worldgen;
 
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import net.minecraft.world.gen.structure.MapGenStructureIO;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureVillagePieces;
 import net.minecraft.world.gen.structure.StructureVillagePieces.Start;
-import net.minecraftforge.fml.common.FMLLog;
 import universalcoins.UniversalCoins;
 import universalcoins.block.BlockUCWallSign;
 import universalcoins.tileentity.TileVendor;
 import universalcoins.util.UCItemPricer;
+import universalcoins.util.UCItemPricer.VendorOffer;
 
 public class ComponentVillageShop extends StructureVillagePieces.Village {
 
-	private int averageGroundLevel = -1;
 
 	public ComponentVillageShop() {
 	}
@@ -36,12 +34,11 @@ public class ComponentVillageShop extends StructureVillagePieces.Village {
 		super(startPiece, p5);
 		this.boundingBox = box;
 		this.setCoordBaseMode(facing);
-		MapGenStructureIO.registerStructureComponent(ComponentVillageShop.class, "ViUS");
 	}
 
-	public static ComponentVillageShop buildComponent(Start startPiece, List pieces, Random random, int p1, int p2,
+	public static ComponentVillageShop buildComponent(Start startPiece, List<StructureComponent> pieces, Random random, int p1, int p2,
 			int p3, EnumFacing facing, int p5) {
-		StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(p1, p2, p3, 0, 0, 0, 5, 6, 6,
+		StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(p1, p2, p3, 0, 0, 0, 6, 6, 8,
 				facing);
 		return canVillageGoDeeper(box) && StructureComponent.findIntersecting(pieces, box) == null
 				? new ComponentVillageShop(startPiece, p5, random, box, facing)
@@ -50,13 +47,13 @@ public class ComponentVillageShop extends StructureVillagePieces.Village {
 
 	@Override
 	public boolean addComponentParts(World world, Random random, StructureBoundingBox sbb) {
-		if (this.averageGroundLevel < 0) {
-			this.averageGroundLevel = this.getAverageGroundLevel(world, sbb);
+		if (this.averageGroundLvl < 0) {
+			this.averageGroundLvl = this.getAverageGroundLevel(world, sbb);
 
-			if (this.averageGroundLevel < 0)
+			if (this.averageGroundLvl < 0)
 				return true;
 
-			this.boundingBox.offset(0, this.averageGroundLevel - this.boundingBox.minY, 0);
+			this.boundingBox.offset(0, this.averageGroundLvl - this.boundingBox.minY, 0);
 		}
 
 		IBlockState iblockstate0 = Blocks.STAINED_GLASS.getStateFromMeta(15);
@@ -141,33 +138,9 @@ public class ComponentVillageShop extends StructureVillagePieces.Village {
 		this.fillWithBlocks(world, sbb, 5, 2, 1, 5, 2, 6, UniversalCoins.Blocks.vendor_block.getDefaultState(),
 				UniversalCoins.Blocks.vendor_block.getDefaultState(), false);
 
-		// list of items
-		List<Item> saleItems = new ArrayList();
-
-		// fill left vending blocks
-		for (int i = 0; i < 6; i++) {
-			int priceModifier = random.nextInt(UniversalCoins.shopMaxPrice - UniversalCoins.shopMinPrice)
-					+ UniversalCoins.shopMinPrice;
-			ItemStack stack = UCItemPricer.getInstance().getRandomPricedStack();
-			while (saleItems.contains(stack.getItem())) {
-				stack = UCItemPricer.getInstance().getRandomPricedStack();
-			}
-			int price = UCItemPricer.getInstance().getItemPrice(stack);
-			addVendorItems(world, 0, 2, i + 1, stack, price * priceModifier / 100);
-			saleItems.add(stack.getItem());
-		}
-		// fill right vending blocks
-		for (int i = 0; i < 6; i++) {
-			int priceModifier = random.nextInt(UniversalCoins.shopMaxPrice - UniversalCoins.shopMinPrice)
-					+ UniversalCoins.shopMinPrice;
-			ItemStack stack = UCItemPricer.getInstance().getRandomPricedStack();
-			while (saleItems.contains(stack.getItem())) {
-				stack = UCItemPricer.getInstance().getRandomPricedStack();
-			}
-			int price = UCItemPricer.getInstance().getItemPrice(stack);
-			addVendorItems(world, 5, 2, i + 1, stack, price * priceModifier / 100);
-			saleItems.add(stack.getItem());
-		}
+		Set<Item> used = new HashSet<>();
+		stockRow(world, random, sbb, 0, used);
+		stockRow(world, random, sbb, 5, used);
 
 		// add stairs if needed
 		if (this.getBlockStateFromPos(world, 1, 0, -1, sbb).getMaterial() == Material.AIR
@@ -187,8 +160,8 @@ public class ComponentVillageShop extends StructureVillagePieces.Village {
 		}
 
 		// build foundation
-		for (int l = 0; l < 6; ++l) {
-			for (int k = 0; k < 5; ++k) {
+		for (int l = 0; l < 8; ++l) {
+			for (int k = 0; k < 6; ++k) {
 				this.clearCurrentPositionBlocksUpwards(world, k, 7, l, sbb);
 				this.replaceAirAndLiquidDownwards(world, iblockstate6, k, -1, l, sbb);
 			}
@@ -197,20 +170,30 @@ public class ComponentVillageShop extends StructureVillagePieces.Village {
 		return true;
 	}
 
-	protected void addVendorItems(World world, int par4, int par5, int par6, ItemStack stack, int price) {
-		int i1 = this.getXWithOffset(par4, par6);
-		int j1 = this.getYWithOffset(par5);
-		int k1 = this.getZWithOffset(par4, par6);
-
-		TileEntity tentity = world.getTileEntity(new BlockPos(i1, j1, k1));
-		if (tentity instanceof TileVendor) {
-			TileVendor tileentity = (TileVendor) tentity;
-			tileentity.infiniteMode = true;
-			tileentity.itemPrice = price;
-			tileentity.setSellItem(stack);
-			tileentity.stock.generated(tileentity);
-			tileentity.updateTE();
-			tileentity.updateSigns();
+	private void stockRow(World world, Random random, StructureBoundingBox bounds, int x, Set<Item> used) {
+		UCItemPricer pricer = UCItemPricer.getInstance();
+		for (int z = 1; z <= 6; z++) {
+			BlockPos pos = new BlockPos(getXWithOffset(x, z), getYWithOffset(2), getZWithOffset(x, z));
+			if (!bounds.isVecInside(pos)) {
+				continue;
+			}
+			TileEntity tile = world.getTileEntity(pos);
+			if (!(tile instanceof TileVendor)) {
+				continue;
+			}
+			TileVendor vendor = (TileVendor) tile;
+			VendorOffer offer = pricer.pickVendorOffer(random, stack -> used.contains(stack.getItem()));
+			if (offer == null) {
+				offer = pricer.pickVendorOffer(random, stack -> false);
+			}
+			if (offer != null) {
+				used.add(offer.stack.getItem());
+				vendor.infiniteMode = true;
+				vendor.itemPrice = offer.price;
+				vendor.setSellItem(offer.stack);
+				vendor.stock.generated(vendor);
+				vendor.updateTE();
+			}
 		}
 	}
 }

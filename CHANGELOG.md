@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.2-0.10.2
+
+- Village vendors stock valid item variants and replace invalid saved offers when loaded. Valid dark oak and grass use their normal item models.
+- Cached eligible vendor stock and removed the temporary entity allocation from each vending display render.
+- Corrected purchase quantities, item matching, card payments, and change retrieval in vending machines.
+- Preserved price-list overrides and comments when saving. Price lookups handle multi-digit metadata and enchantments without changing the queried stacks.
+- Fixed ATM card reissues, withdrawal accounting, and card activation from either hand. Card balance and Research Terminal labels use grouped coin amounts.
+- Consolidated legacy machine container layouts and validated machine actions against the player's open menu on the server.
+
 ## 1.12.2-0.10.1
 
 - Put iron ingots in both bottom corners of the Research Terminal recipe, for four iron ingots total.

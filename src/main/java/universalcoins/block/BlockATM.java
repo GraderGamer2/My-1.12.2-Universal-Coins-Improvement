@@ -52,22 +52,20 @@ public class BlockATM extends BlockProtected {
 
 	public boolean onBlockActivated(World worldIn, BlockPos pos, IBlockState state, EntityPlayer playerIn,
 			EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-		TileEntity tileEntity = worldIn.getTileEntity(pos);
-		if (tileEntity != null && tileEntity instanceof TileATM) {
-			if (((TileATM) tileEntity).inUse) {
-				if (!worldIn.isRemote) {
-					playerIn.sendMessage(new TextComponentString(I18n.translateToLocal("chat.warning.inuse")));
-				}
-				return true;
-			} else {
-				playerIn.openGui(UniversalCoins.instance, 0, worldIn, pos.getX(), pos.getY(), pos.getZ());
-				((TileATM) tileEntity).playerName = playerIn.getName();
-				((TileATM) tileEntity).playerUID = playerIn.getUniqueID().toString();
-				((TileATM) tileEntity).inUse = true;
-				return true;
-			}
+		if (worldIn.isRemote) {
+			return true;
 		}
-		return false;
+		TileEntity tile = worldIn.getTileEntity(pos);
+		if (!(tile instanceof TileATM)) {
+			return false;
+		}
+		TileATM atm = (TileATM) tile;
+		if (atm.openFor(playerIn)) {
+			playerIn.openGui(UniversalCoins.instance, 0, worldIn, pos.getX(), pos.getY(), pos.getZ());
+		} else {
+			playerIn.sendMessage(new TextComponentString(I18n.translateToLocal("chat.warning.inuse")));
+		}
+		return true;
 	}
 
 	public TileEntity createNewTileEntity(World var1, int var2) {

@@ -1,69 +1,48 @@
 package universalcoins.util;
 
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.World;
+public final class UniversalPower {
+    private static final UniversalPower INSTANCE = new UniversalPower();
+    private static final String POWER_TAG = "power";
 
-public class UniversalPower {
+    private UniversalPower() {
+    }
 
-	private static final UniversalPower instance = new UniversalPower();
+    public static UniversalPower getInstance() {
+        return INSTANCE;
+    }
 
-	public static UniversalPower getInstance() {
-		return instance;
-	}
+    public long getFeLevel() {
+        return Math.max(0L, UCWorldData.getInstance().getData().getLong(POWER_TAG));
+    }
 
-	private UniversalPower() {
+    public long extractEnergy(int maxSend, boolean simulate) {
+        if (maxSend <= 0) {
+            return 0;
+        }
+        UCWorldData world = UCWorldData.getInstance();
+        long stored = Math.max(0L, world.getData().getLong(POWER_TAG));
+        long sent = Math.min(maxSend, stored);
+        if (!simulate && sent > 0) {
+            store(world, stored - sent);
+        }
+        return sent;
+    }
 
-	}
+    public long receiveEnergy(int maxReceive, boolean simulate) {
+        if (maxReceive <= 0) {
+            return 0;
+        }
+        UCWorldData world = UCWorldData.getInstance();
+        long stored = Math.max(0L, world.getData().getLong(POWER_TAG));
+        long received = Math.min(maxReceive, Long.MAX_VALUE - stored);
+        if (!simulate && received > 0) {
+            store(world, stored + received);
+        }
+        return received;
+    }
 
-	public long getFeLevel() {
-		if (hasKey("power")) {
-			return getWorldLong("power");
-		} else
-			setWorldLong("power", 0);
-		return 0;
-	}
-
-	public long extractEnergy(int maxSend, boolean simulate) {
-		long powerLevel = getWorldLong("power");
-		maxSend = (int) Math.min(maxSend, powerLevel);
-		if (!simulate) {
-			powerLevel -= maxSend;
-			setWorldLong("power", powerLevel);
-		}
-		return maxSend;
-	}
-
-	public long receiveEnergy(int maxReceive, boolean simulate) {
-		long powerLevel = getWorldLong("power");
-		if (Long.MAX_VALUE - maxReceive >= powerLevel) {
-			powerLevel += maxReceive;
-		} else {
-			maxReceive = (int) (Long.MAX_VALUE - powerLevel);
-			powerLevel += maxReceive;
-		}
-		if (!simulate) {
-			setWorldLong("power", powerLevel);
-		}
-		return maxReceive;
-	}
-
-	private boolean hasKey(String tag) {
-		UCWorldData wData = UCWorldData.getInstance();
-		NBTTagCompound wdTag = wData.getData();
-		return wdTag.hasKey(tag);
-	}
-
-	private void setWorldLong(String tag, long data) {
-		UCWorldData wData = UCWorldData.getInstance();
-		NBTTagCompound wdTag = wData.getData();
-		wdTag.setLong(tag, data);
-		wData.markDirty();
-	}
-
-	private long getWorldLong(String tag) {
-		UCWorldData wData = UCWorldData.getInstance();
-		NBTTagCompound wdTag = wData.getData();
-		return wdTag.getLong(tag);
-	}
+    private static void store(UCWorldData world, long power) {
+        world.getData().setLong(POWER_TAG, power);
+        world.markDirty();
+    }
 }

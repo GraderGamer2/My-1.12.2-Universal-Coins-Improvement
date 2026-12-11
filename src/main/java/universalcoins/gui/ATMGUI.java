@@ -48,7 +48,7 @@ public class ATMGUI extends GuiContainer {
 
 	@Override
 	protected void keyTyped(char c, int i) {
-		if (menuState == 6) {
+		if (menuState == 6 && i != 1) {
 			textField.setFocused(true);
 			textField.textboxKeyTyped(c, i);
 			textField.setFocused(false);
@@ -148,7 +148,7 @@ public class ATMGUI extends GuiContainer {
 		if (menuState == 10 && tEntity.accountError) {
 			barProgress++;
 			if (barProgress > 20) {
-				menuState = 18;
+				menuState = 11;
 			}
 		}
 		if (menuState == 12) {
@@ -250,7 +250,7 @@ public class ATMGUI extends GuiContainer {
 		case 3:
 			// additional menu
 			if (button.id == idButtonOne) {
-				if (!tEntity.cardOwner.matches(tEntity.playerUID)) {
+				if (!tEntity.cardOwner.equals(tEntity.playerUID)) {
 					menuState = 14;
 				} else {
 					functionID = 1;
@@ -258,7 +258,7 @@ public class ATMGUI extends GuiContainer {
 				}
 			}
 			if (button.id == idButtonTwo) {
-				if (!tEntity.cardOwner.matches(tEntity.playerUID)) {
+				if (!tEntity.cardOwner.equals(tEntity.playerUID)) {
 					menuState = 14;
 				} else
 					menuState = 8;
@@ -326,8 +326,8 @@ public class ATMGUI extends GuiContainer {
 			}
 			if (button.id == idButtonTwo) {
 			}
-			if (button.id == idButtonThree && tEntity.getStackInSlot(tEntity.itemCardSlot) == null) {
-				if (!tEntity.cardOwner.matches(tEntity.playerUID)) {
+			if (button.id == idButtonThree && tEntity.getStackInSlot(tEntity.itemCardSlot).isEmpty()) {
+				if (!tEntity.cardOwner.equals(tEntity.playerUID)) {
 					menuState = 14;
 				} else {
 					functionID = 1;

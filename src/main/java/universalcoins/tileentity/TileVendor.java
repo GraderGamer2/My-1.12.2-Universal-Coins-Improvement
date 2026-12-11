@@ -5,10 +5,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.ItemStackHelper;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -19,8 +17,6 @@ import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraftforge.common.util.Constants;
 import universalcoins.UniversalCoins;
 import universalcoins.gui.VendorBuyGUI;
 import universalcoins.gui.VendorGUI;
@@ -90,12 +86,13 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 
 	public void updateVendor() {
 		if (!world.isRemote) {
+			if (ooStockWarning && !infiniteMode) {
+				checkRemoteStorage();
+			}
 			activateRetrieveButtons();
 			activateUserRetrieveButtons();
 			activateBuyButton();
 			activateSellButton();
-			if (ooStockWarning)
-				checkRemoteStorage();
 		}
 	}
 
@@ -107,170 +104,58 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 	}
 
 	private void activateBuyButton() {
-		if ((userCoinSum >= itemPrice && coinSum + itemPrice < Integer.MAX_VALUE && (!ooStockWarning || infiniteMode))
-				|| (!inventory.get(itemUserCardSlot).isEmpty() && getUserAccountBalance() > itemPrice
-						&& (!ooStockWarning || infiniteMode))) {
-			if (inventory.get(itemOutputSlot).isEmpty()) {
-				if (inventory.get(itemOutputSlot).getMaxStackSize() == inventory.get(itemOutputSlot).getCount()) {
-					buyButtonActive = false;
-					return;
-				}
-			}
-			buyButtonActive = true;
-		} else
-			buyButtonActive = false;
+		buyButtonActive = sellMode && buyLotLimit() > 0;
 	}
 
 	private void activateSellButton() {
-		if (!inventory.get(itemSellSlot).isEmpty()
-				&& inventory.get(itemTradeSlot).getItem() == inventory.get(itemSellSlot).getItem()
-				&& (hasInventorySpace() && (getOwnerAccountBalance() >= itemPrice || coinSum >= itemPrice)
-						|| infiniteMode)) {
-			sellButtonActive = true;
-		} else
-			sellButtonActive = false;
+		int amount = sellMode ? 0 : sellItemLimit();
+		sellButtonActive = amount > 0 && (itemPrice == 0 || saleValue(amount) > 0);
 	}
 
 	private void activateRetrieveButtons() {
-		ironCoinBtnActive = false;
-		goldCoinBtnActive = false;
-		emeraldCoinBtnActive = false;
-		diamondCoinBtnActive = false;
-		obsidianCoinBtnActive = false;
-		if (coinSum > 0) {
-			ironCoinBtnActive = inventory.get(itemOutputSlot).isEmpty()
-					|| (inventory.get(itemOutputSlot).getItem() == UniversalCoins.Items.iron_coin
-							&& inventory.get(itemOutputSlot).getCount() != 64);
-		}
-		if (coinSum >= UniversalCoins.coinValues[1]) {
-			goldCoinBtnActive = inventory.get(itemOutputSlot).isEmpty()
-					|| (inventory.get(itemOutputSlot).getItem() == UniversalCoins.Items.gold_coin
-							&& inventory.get(itemOutputSlot).getCount() != 64);
-		}
-		if (coinSum >= UniversalCoins.coinValues[2]) {
-			emeraldCoinBtnActive = inventory.get(itemOutputSlot).isEmpty()
-					|| (inventory.get(itemOutputSlot).getItem() == UniversalCoins.Items.emerald_coin
-							&& inventory.get(itemOutputSlot).getCount() != 64);
-		}
-		if (coinSum >= UniversalCoins.coinValues[3]) {
-			diamondCoinBtnActive = inventory.get(itemOutputSlot).isEmpty()
-					|| (inventory.get(itemOutputSlot).getItem() == UniversalCoins.Items.diamond_coin
-							&& inventory.get(itemOutputSlot).getCount() != 64);
-		}
-		if (coinSum >= UniversalCoins.coinValues[4]) {
-			obsidianCoinBtnActive = inventory.get(itemOutputSlot).isEmpty()
-					|| (inventory.get(itemOutputSlot).getItem() == UniversalCoins.Items.obsidian_coin
-							&& inventory.get(itemOutputSlot).getCount() != 64);
-		}
-	}
-
-	public void onRetrieveButtonsPressed(int buttonClickedID, boolean shiftPressed) {
-		if (buttonClickedID <= VendorGUI.idObsidianCoinBtn) {
-			// get owner coins
-			coinSum = retrieveCoins(coinSum, buttonClickedID, shiftPressed);
-			updateCoinsForPurchase();
-		} else {
-			// get buyer coins
-			userCoinSum = retrieveCoins(userCoinSum, buttonClickedID, shiftPressed);
-		}
-		updateVendor();
-	}
-
-	public int retrieveCoins(int coinField, int buttonClickedID, boolean shiftPressed) {
-		int absoluteButton = 0;
-		if (buttonClickedID > 9) {
-			absoluteButton = buttonClickedID - 12;
-		} else {
-			absoluteButton = buttonClickedID - 3;
-		}
-		Item itemOnButton = null;
-		switch (absoluteButton) {
-		case 0:
-			itemOnButton = UniversalCoins.Items.iron_coin;
-			break;
-		case 1:
-			itemOnButton = UniversalCoins.Items.gold_coin;
-			break;
-		case 2:
-			itemOnButton = UniversalCoins.Items.emerald_coin;
-			break;
-		case 3:
-			itemOnButton = UniversalCoins.Items.diamond_coin;
-			break;
-		case 4:
-			itemOnButton = UniversalCoins.Items.obsidian_coin;
-			break;
-		}
-		if (itemOnButton == null)
-			return coinField;
-		if (coinField < UniversalCoins.coinValues[absoluteButton]
-				|| (!inventory.get(itemCoinOutputSlot).isEmpty()
-						&& inventory.get(itemCoinOutputSlot).getItem() != itemOnButton)
-				|| (!inventory.get(itemCoinOutputSlot).isEmpty()
-						&& inventory.get(itemCoinOutputSlot).getCount() == 64)) {
-			return coinField;
-		}
-		if (shiftPressed) {
-			if (inventory.get(itemCoinOutputSlot).isEmpty()) {
-				int amount = coinField / UniversalCoins.coinValues[absoluteButton];
-				if (amount >= 64) {
-					coinField -= UniversalCoins.coinValues[absoluteButton] * 64;
-					inventory.set(itemCoinOutputSlot, new ItemStack(itemOnButton));
-					inventory.get(itemCoinOutputSlot).setCount(64);
-				} else {
-					coinField -= UniversalCoins.coinValues[absoluteButton] * amount;
-					inventory.set(itemCoinOutputSlot, new ItemStack(itemOnButton));
-					inventory.get(itemCoinOutputSlot).setCount(amount);
-				}
-			} else {
-				int amount = Math.min(coinSum / UniversalCoins.coinValues[absoluteButton],
-						inventory.get(itemCoinOutputSlot).getMaxStackSize()
-								- inventory.get(itemCoinOutputSlot).getCount());
-				inventory.get(itemCoinOutputSlot).grow(amount);
-				coinField -= UniversalCoins.coinValues[absoluteButton] * amount;
-			}
-		} else {
-			coinField -= UniversalCoins.coinValues[absoluteButton];
-			if (inventory.get(itemCoinOutputSlot).isEmpty()) {
-				inventory.set(itemCoinOutputSlot, new ItemStack(itemOnButton));
-			} else {
-				inventory.get(itemCoinOutputSlot).grow(1);
-				;
-			}
-		}
-		return coinField;
+		ironCoinBtnActive = canRetrieve(coinSum, 0);
+		goldCoinBtnActive = canRetrieve(coinSum, 1);
+		emeraldCoinBtnActive = canRetrieve(coinSum, 2);
+		diamondCoinBtnActive = canRetrieve(coinSum, 3);
+		obsidianCoinBtnActive = canRetrieve(coinSum, 4);
 	}
 
 	private void activateUserRetrieveButtons() {
-		uironCoinBtnActive = false;
-		ugoldCoinBtnActive = false;
-		uemeraldCoinBtnActive = false;
-		udiamondCoinBtnActive = false;
-		uobsidianCoinBtnActive = false;
-		if (userCoinSum > 0) {
-			uironCoinBtnActive = inventory.get(itemCoinOutputSlot).isEmpty()
-					|| (inventory.get(itemCoinOutputSlot).getItem() == UniversalCoins.Items.iron_coin
-							&& inventory.get(itemCoinOutputSlot).getCount() != 64);
+		uironCoinBtnActive = canRetrieve(userCoinSum, 0);
+		ugoldCoinBtnActive = canRetrieve(userCoinSum, 1);
+		uemeraldCoinBtnActive = canRetrieve(userCoinSum, 2);
+		udiamondCoinBtnActive = canRetrieve(userCoinSum, 3);
+		uobsidianCoinBtnActive = canRetrieve(userCoinSum, 4);
+	}
+
+	private boolean canRetrieve(int balance, int tier) {
+		ItemStack output = inventory.get(itemCoinOutputSlot);
+		return balance >= UniversalCoins.coinValues[tier]
+				&& (output.isEmpty() || output.getItem() == CoinUtils.item(tier)
+						&& output.getCount() < output.getMaxStackSize());
+	}
+
+	public void onRetrieveButtonsPressed(int button, boolean shiftPressed) {
+		boolean visitor = button >= VendorBuyGUI.idIronCoinBtn;
+		int tier = button - (visitor ? VendorBuyGUI.idIronCoinBtn : VendorGUI.idIronCoinBtn);
+		int balance = visitor ? userCoinSum : coinSum;
+		if (tier < 0 || tier >= CoinUtils.TIERS || !canRetrieve(balance, tier)) {
+			return;
 		}
-		if (userCoinSum >= UniversalCoins.coinValues[1]) {
-			ugoldCoinBtnActive = inventory.get(itemCoinOutputSlot).isEmpty()
-					|| (inventory.get(itemCoinOutputSlot).getItem() == UniversalCoins.Items.gold_coin
-							&& inventory.get(itemCoinOutputSlot).getCount() != 64);
-		}
-		if (userCoinSum >= UniversalCoins.coinValues[2]) {
-			uemeraldCoinBtnActive = inventory.get(itemCoinOutputSlot).isEmpty()
-					|| (inventory.get(itemCoinOutputSlot).getItem() == UniversalCoins.Items.emerald_coin
-							&& inventory.get(itemCoinOutputSlot).getCount() != 64);
-		}
-		if (userCoinSum >= UniversalCoins.coinValues[3]) {
-			udiamondCoinBtnActive = inventory.get(itemCoinOutputSlot).isEmpty()
-					|| (inventory.get(itemCoinOutputSlot).getItem() == UniversalCoins.Items.diamond_coin
-							&& inventory.get(itemCoinOutputSlot).getCount() != 64);
-		}
-		if (userCoinSum >= UniversalCoins.coinValues[4]) {
-			uobsidianCoinBtnActive = inventory.get(itemCoinOutputSlot).isEmpty()
-					|| (inventory.get(itemCoinOutputSlot).getItem() == UniversalCoins.Items.obsidian_coin
-							&& inventory.get(itemCoinOutputSlot).getCount() != 64);
+
+		ItemStack coin = CoinUtils.stack(tier, 1);
+		int value = UniversalCoins.coinValues[tier];
+		int count = shiftPressed
+				? Math.min(balance / value, availableSpace(inventory.get(itemCoinOutputSlot), coin)) : 1;
+		if (count > 0) {
+			addToSlot(itemCoinOutputSlot, coin, count);
+			if (visitor) {
+				userCoinSum -= count * value;
+			} else {
+				coinSum -= count * value;
+				updateCoinsForPurchase();
+			}
+			markDirty();
 		}
 	}
 
@@ -278,150 +163,58 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 		onBuyPressed(1);
 	}
 
-	public void onBuyPressed(int amount) {
-		boolean useCard = false;
-		// use the card if we have it
-		if (!inventory.get(itemUserCardSlot).isEmpty() && getUserAccountBalance() > itemPrice * amount) {
-			useCard = true;
-		}
-		if (!useCard && (inventory.get(itemTradeSlot).isEmpty() || userCoinSum < itemPrice * amount)) {
-			buyButtonActive = false;
-			return;
-		}
-		int totalSale = inventory.get(itemTradeSlot).getCount() * amount;
-		if (!inventory.get(itemOutputSlot).isEmpty() && inventory.get(itemOutputSlot).getCount() + totalSale > inventory
-				.get(itemTradeSlot).getMaxStackSize()) {
-			buyButtonActive = false;
-			return;
-		}
-		if (infiniteMode) {
-			if (inventory.get(itemOutputSlot).isEmpty()) {
-				inventory.set(itemOutputSlot, inventory.get(itemTradeSlot).copy());
-				inventory.get(itemOutputSlot).setCount(totalSale);
-				if (useCard && !inventory.get(itemUserCardSlot).isEmpty()) {
-					debitUserAccount(itemPrice * amount);
-				} else {
-					userCoinSum -= itemPrice * amount;
-				}
-			} else {
-				totalSale = Math.min(inventory.get(itemTradeSlot).getCount() * amount,
-						inventory.get(itemTradeSlot).getMaxStackSize() - inventory.get(itemOutputSlot).getCount());
-				inventory.get(itemOutputSlot).grow(totalSale);
-				if (useCard && !inventory.get(itemUserCardSlot).isEmpty()) {
-					debitUserAccount(itemPrice * amount);
-				} else {
-					userCoinSum -= itemPrice * amount;
-				}
-			}
-			if (infiniteMode) {
-				coinSum = 0;
-			} else {
-				if (!inventory.get(itemCardSlot).isEmpty()
-						&& inventory.get(itemCardSlot).getItem() == UniversalCoins.Items.ender_card
-						&& getOwnerAccountBalance() != -1
-						&& getOwnerAccountBalance() + (itemPrice * amount) < Integer.MAX_VALUE) {
-					creditOwnerAccount(itemPrice * amount);
-				} else {
-					coinSum += itemPrice * amount;
-				}
-			}
-		} else {
-			// find matching item in inventory
-			// we need to match the item, damage, and tags to make sure the
-			// stacks are equal
-			for (int i = itemStorageSlot1; i <= itemStorageSlot9; i++) {
-				if (!inventory.get(i).isEmpty() && inventory.get(i).getItem() == inventory.get(itemTradeSlot).getItem()
-						&& inventory.get(i).getItemDamage() == inventory.get(itemTradeSlot).getItemDamage()
-						&& ItemStack.areItemStackTagsEqual(inventory.get(i), inventory.get(itemTradeSlot))) {
-					// copy itemstack if null. We'll set the amount to 0 to
-					// start.
-					if (inventory.get(itemOutputSlot).isEmpty()) {
-						inventory.set(itemOutputSlot, inventory.get(i).copy());
-						inventory.get(itemOutputSlot).setCount(0);
-					}
-					int thisSale = Math.min(inventory.get(i).getCount(), totalSale);
-					inventory.get(itemOutputSlot).grow(thisSale);
-					inventory.get(i).shrink(thisSale);
-					totalSale -= thisSale;
-					if (useCard && inventory.get(itemCardSlot).isEmpty()) {
-						debitUserAccount(itemPrice * thisSale / inventory.get(itemTradeSlot).getCount());
-					} else {
-						userCoinSum -= itemPrice * thisSale / inventory.get(itemTradeSlot).getCount();
-					}
-					if (infiniteMode) {
-						coinSum = 0;
-					} else {
-						if (!inventory.get(itemCardSlot).isEmpty()
-								&& inventory.get(itemCardSlot).getItem() == UniversalCoins.Items.ender_card
-								&& getOwnerAccountBalance() != -1
-								&& getOwnerAccountBalance() + (itemPrice * amount) < Integer.MAX_VALUE) {
-							creditOwnerAccount(itemPrice * thisSale / inventory.get(itemTradeSlot).getCount());
-						} else {
-							coinSum += itemPrice * thisSale / inventory.get(itemTradeSlot).getCount();
-						}
-					}
-				}
-				// cleanup empty stacks
-				if (inventory.get(i).isEmpty() || inventory.get(i).getCount() == 0) {
-					inventory.set(i, ItemStack.EMPTY);
-				}
-			}
-		}
-		checkSellingInventory();
-		updateVendor();
+	public void onBuyMaxPressed() {
+		onBuyPressed(buyLotLimit());
 	}
 
-	public void onBuyMaxPressed() {
-		boolean useCard = false;
-		int amount = 0;
-		if (inventory.get(itemTradeSlot).isEmpty()) {
-			buyButtonActive = false;
+	public void onBuyPressed(int requestedLots) {
+		if (world.isRemote || !sellMode || requestedLots <= 0) {
 			return;
 		}
-		// use the card if we have it
-		if (!inventory.get(itemUserCardSlot).isEmpty() && getUserAccountBalance() > itemPrice) {
-			useCard = true;
-		}
-		if (userCoinSum < itemPrice && !useCard) { // can't buy even one
-			buyButtonActive = false;
+		ItemStack trade = getSellItem();
+		int lots = Math.min(requestedLots, buyLotLimit());
+		if (lots == 0 || !movePayment(true, (long) itemPrice * lots)) {
 			return;
 		}
-		if (inventory.get(itemOutputSlot).isEmpty()) { // empty stack
-			if (inventory.get(itemTradeSlot).getMaxStackSize() * itemPrice
-					/ inventory.get(itemTradeSlot).getCount() <= (useCard ? getUserAccountBalance() : userCoinSum)) {
-				// buy as many as will fit in a stack
-				amount = inventory.get(itemTradeSlot).getMaxStackSize() / inventory.get(itemTradeSlot).getCount();
-			} else {
-				// buy as many as i have coins for.
-				if (useCard) {
-					amount = (int) (getUserAccountBalance() > itemPrice * 64 ? 64
-							: getUserAccountBalance() / itemPrice);
-				} else {
-					amount = userCoinSum / itemPrice;
+
+		int count = trade.getCount() * lots;
+		if (!infiniteMode) {
+			int remaining = count;
+			for (int slot = itemStorageSlot1; slot <= itemStorageSlot9 && remaining > 0; slot++) {
+				ItemStack stored = inventory.get(slot);
+				if (sameTradeItem(stored, trade)) {
+					int taken = Math.min(remaining, stored.getCount());
+					stored.shrink(taken);
+					remaining -= taken;
+					if (stored.isEmpty()) {
+						inventory.set(slot, ItemStack.EMPTY);
+					}
 				}
 			}
-		} else if (inventory.get(itemOutputSlot).getItem() == inventory.get(itemTradeSlot).getItem()
-				&& inventory.get(itemOutputSlot).getItemDamage() == inventory.get(itemTradeSlot).getItemDamage()
-				&& ItemStack.areItemStackTagsEqual(inventory.get(itemOutputSlot), inventory.get(itemTradeSlot))
-				&& inventory.get(itemOutputSlot).getCount() < inventory.get(itemTradeSlot).getMaxStackSize()) {
-			if ((inventory.get(itemOutputSlot).getMaxStackSize() - inventory.get(itemOutputSlot).getCount())
-					* itemPrice <= userCoinSum) {
-				// buy as much as i can fit in a stack since we have enough
-				// coins
-				amount = (inventory.get(itemTradeSlot).getMaxStackSize() - inventory.get(itemOutputSlot).getCount())
-						/ inventory.get(itemOutputSlot).getCount();
-			} else {
-				if (useCard) {
-					amount = (int) (getUserAccountBalance() > itemPrice * 64 ? 64
-							: getUserAccountBalance() / itemPrice);
-				} else {
-					amount = userCoinSum / itemPrice;
-				}
-			}
-		} else {
-			buyButtonActive = false;
 		}
-		onBuyPressed(amount);
+		addToSlot(itemOutputSlot, trade, count);
+		refreshInventory();
+		markDirty();
+	}
+
+	private int buyLotLimit() {
+		ItemStack trade = getSellItem();
+		if (trade.isEmpty() || itemPrice < 0) {
+			return 0;
+		}
+		int maxItems = availableSpace(inventory.get(itemOutputSlot), trade);
+		if (!infiniteMode) {
+			int stored = 0;
+			for (int slot = itemStorageSlot1; slot <= itemStorageSlot9; slot++) {
+				ItemStack stack = inventory.get(slot);
+				if (sameTradeItem(stack, trade)) {
+					stored += stack.getCount();
+				}
+			}
+			maxItems = Math.min(maxItems, stored);
+		}
+		int lots = maxItems / trade.getCount();
+		return lots == 0 || itemPrice == 0 ? lots : (int) Math.min(lots, paymentLimit(true) / itemPrice);
 	}
 
 	public void onSellPressed() {
@@ -432,87 +225,146 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 		onSellPressed(inventory.get(itemSellSlot).getCount());
 	}
 
-	public void onSellPressed(int amount) {
-		boolean useCard = false;
-		// if infinite mode, we can handle it here and skip the complicated
-		// stuff
-		if (infiniteMode) {
-			if (!inventory.get(itemUserCardSlot).isEmpty()
-					&& inventory.get(itemUserCardSlot).getItem() == UniversalCoins.Items.ender_card
-					&& getUserAccountBalance() != -1 && getUserAccountBalance()
-							+ (itemPrice * amount / inventory.get(itemTradeSlot).getCount()) < Integer.MAX_VALUE) {
-				creditUserAccount(itemPrice * amount / inventory.get(itemTradeSlot).getCount());
-			} else {
-				userCoinSum += itemPrice * amount / inventory.get(itemTradeSlot).getCount();
-			}
-			inventory.get(itemSellSlot).shrink(amount);
-			if (inventory.get(itemSellSlot).getCount() == 0) {
-				inventory.set(itemSellSlot, ItemStack.EMPTY);
-			}
+	public void onSellPressed(int requestedItems) {
+		if (world.isRemote || sellMode || requestedItems <= 0) {
 			return;
 		}
-		// use the card if we have it
-		if (!inventory.get(itemCardSlot).isEmpty() && getOwnerAccountBalance() > itemPrice) {
-			useCard = true;
-		}
-		if (inventory.get(itemSellSlot).isEmpty() || coinSum < itemPrice && !useCard) {
-			sellButtonActive = false;
+		int amount = Math.min(requestedItems, sellItemLimit());
+		if (amount == 0) {
 			return;
 		}
-		// adjust the amount to the lesser of max the available coins will buy
-		// or the amount requested
-		if (useCard) {
-			amount = (int) Math.min(getOwnerAccountBalance() / (itemPrice * inventory.get(itemTradeSlot).getCount()),
-					amount);
+		long cost = saleValue(amount);
+		if ((cost == 0 && itemPrice > 0) || !movePayment(false, cost)) {
+			return;
+		}
+
+		ItemStack sold = inventory.get(itemSellSlot);
+		if (!infiniteMode) {
+			int remaining = amount;
+			for (int slot = itemStorageSlot1; slot <= itemStorageSlot9 && remaining > 0; slot++) {
+				int count = Math.min(remaining, availableSpace(inventory.get(slot), sold));
+				if (count > 0) {
+					addToSlot(slot, sold, count);
+					remaining -= count;
+				}
+			}
+		}
+		sold.shrink(amount);
+		if (sold.isEmpty()) {
+			inventory.set(itemSellSlot, ItemStack.EMPTY);
+		}
+		updateCoinsForPurchase();
+		refreshInventory();
+		markDirty();
+	}
+
+	private int sellItemLimit() {
+		ItemStack trade = getSellItem();
+		ItemStack sale = inventory.get(itemSellSlot);
+		if (itemPrice < 0 || !sameTradeItem(sale, trade)) {
+			return 0;
+		}
+		int count = sale.getCount();
+		if (!infiniteMode) {
+			int space = 0;
+			for (int slot = itemStorageSlot1; slot <= itemStorageSlot9; slot++) {
+				space += availableSpace(inventory.get(slot), trade);
+			}
+			count = Math.min(count, space);
+		}
+		long budget = paymentLimit(false);
+		if (saleValue(count) > budget) {
+			count = (int) Math.min(count, ((budget + 1) * trade.getCount() - 1) / itemPrice);
+		}
+		return count;
+	}
+
+	private long saleValue(int itemCount) {
+		return (long) itemPrice * itemCount / getSellItem().getCount();
+	}
+
+	private int availableSpace(ItemStack slot, ItemStack item) {
+		int limit = Math.min(getInventoryStackLimit(), item.getMaxStackSize());
+		if (slot.isEmpty()) {
+			return limit;
+		}
+		return sameTradeItem(slot, item) ? Math.max(0, limit - slot.getCount()) : 0;
+	}
+
+	private void addToSlot(int slot, ItemStack trade, int amount) {
+		ItemStack current = inventory.get(slot);
+		if (current.isEmpty()) {
+			ItemStack copy = trade.copy();
+			copy.setCount(amount);
+			inventory.set(slot, copy);
 		} else {
-			amount = Math.min(coinSum / (itemPrice * inventory.get(itemTradeSlot).getCount()), amount);
+			current.grow(amount);
 		}
-		// find empty slot or matching item in inventory
-		// we need to match the item, damage, and tags to make sure the
-		// stacks are equal
-		for (int i = itemStorageSlot1; i <= itemStorageSlot9; i++) {
-			if (!inventory.get(itemSellSlot).isEmpty()) {
-				// copy itemstack if null. We'll set the amount to 0 to start.
-				int thisSale = 0;
-				if (!inventory.get(i).isEmpty() && inventory.get(i).getItem() == inventory.get(itemTradeSlot).getItem()
-						&& inventory.get(i).getItemDamage() == inventory.get(itemTradeSlot).getItemDamage()
-						&& ItemStack.areItemStackTagsEqual(inventory.get(i), inventory.get(itemTradeSlot))) {
-					thisSale = Math.min(inventory.get(i).getMaxStackSize() - inventory.get(i).getCount(), amount);
-					inventory.get(i).grow(thisSale);
-					inventory.get(itemSellSlot).shrink(thisSale);
-					amount -= thisSale;
-				} else if (inventory.get(i).isEmpty()) {
-					thisSale = Math.min(inventory.get(itemSellSlot).getCount(), amount);
-					inventory.set(i, inventory.get(itemSellSlot).copy());
-					inventory.get(i).setCount(thisSale);
-					inventory.get(itemSellSlot).shrink(thisSale);
-					amount -= thisSale;
-				}
-				if (useCard && !inventory.get(itemCardSlot).isEmpty()) {
-					debitOwnerAccount(itemPrice * thisSale / inventory.get(itemTradeSlot).getCount());
-				} else {
-					coinSum -= itemPrice * thisSale / inventory.get(itemTradeSlot).getCount();
-				}
-				if (!inventory.get(itemUserCardSlot).isEmpty()
-						&& inventory.get(itemUserCardSlot).getItem() instanceof ItemEnderCard
-						&& getUserAccountBalance() != -1 && getUserAccountBalance() + (itemPrice * thisSale
-								/ inventory.get(itemTradeSlot).getCount()) < Integer.MAX_VALUE) {
-					creditUserAccount(itemPrice * thisSale / inventory.get(itemTradeSlot).getCount());
-				} else {
-					userCoinSum += itemPrice * thisSale / inventory.get(itemTradeSlot).getCount();
-				}
-				// cleanup empty stacks
-				if (inventory.get(itemSellSlot).isEmpty() || inventory.get(itemSellSlot).getCount() == 0) {
-					inventory.set(itemSellSlot, ItemStack.EMPTY);
-				}
-				if (amount == 0) {
-					updateCoinsForPurchase(); // we bought stuff. Make sure we
-												// have coins left.
-					return; // we are done here. exit the loop.
-				}
+	}
+
+	private static boolean sameTradeItem(ItemStack first, ItemStack second) {
+		return !first.isEmpty() && !second.isEmpty() && ItemStack.areItemsEqual(first, second)
+				&& ItemStack.areItemStackTagsEqual(first, second);
+	}
+
+	private long paymentLimit(boolean customerBuying) {
+		int buyerCoins = customerBuying ? userCoinSum : coinSum;
+		int sellerCoins = customerBuying ? coinSum : userCoinSum;
+		long buyerBalance = customerBuying ? getUserAccountBalance() : getOwnerAccountBalance();
+		UniversalAccounts bank = UniversalAccounts.getInstance();
+		long sellerBalance = bank.getAccountBalance(enderAccount(customerBuying ? itemCardSlot : itemUserCardSlot));
+		long funds = infiniteMode && !customerBuying ? Long.MAX_VALUE : Math.max(buyerCoins, buyerBalance);
+		long capacity = infiniteMode && customerBuying ? Long.MAX_VALUE
+				: Math.max(Integer.MAX_VALUE - sellerCoins, sellerBalance < 0 ? 0 : Long.MAX_VALUE - sellerBalance);
+		return Math.min(funds, capacity);
+	}
+
+	private boolean movePayment(boolean customerBuying, long cost) {
+		if (cost == 0) {
+			return true;
+		}
+		int buyerCoins = customerBuying ? userCoinSum : coinSum;
+		int sellerCoins = customerBuying ? coinSum : userCoinSum;
+		boolean pays = customerBuying || !infiniteMode;
+		boolean receives = !customerBuying || !infiniteMode;
+		String debitAccount = cardAccount(customerBuying ? itemUserCardSlot : itemCardSlot);
+		String creditAccount = enderAccount(customerBuying ? itemCardSlot : itemUserCardSlot);
+		UniversalAccounts bank = UniversalAccounts.getInstance();
+		boolean debitCard = pays && bank.debitAccount(debitAccount, cost, true);
+		boolean creditCard = receives && bank.creditAccount(creditAccount, cost, true);
+		if ((pays && !debitCard && cost > buyerCoins)
+				|| (receives && !creditCard && cost > Integer.MAX_VALUE - sellerCoins)) {
+			return false;
+		}
+
+		if (pays) {
+			if (debitCard) {
+				bank.debitAccount(debitAccount, cost, false);
+			} else if (customerBuying) {
+				userCoinSum -= (int) cost;
+			} else {
+				coinSum -= (int) cost;
 			}
 		}
-		updateVendor();
+		if (receives) {
+			if (creditCard) {
+				bank.creditAccount(creditAccount, cost, false);
+			} else if (customerBuying) {
+				coinSum += (int) cost;
+			} else {
+				userCoinSum += (int) cost;
+			}
+		}
+		return true;
+	}
+
+	private String enderAccount(int slot) {
+		return inventory.get(slot).getItem() instanceof ItemEnderCard ? cardAccount(slot) : "";
+	}
+
+	private String cardAccount(int slot) {
+		NBTTagCompound tag = inventory.get(slot).getTagCompound();
+		return tag == null ? "" : tag.getString("Account");
 	}
 
 	public void onModeButtonPressed() {
@@ -522,8 +374,7 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 
 	public void checkSellingInventory() {
 		for (int i = itemStorageSlot1; i <= itemStorageSlot9; i++) {
-			if (!inventory.get(i).isEmpty() && !inventory.get(itemTradeSlot).isEmpty()
-					&& inventory.get(i).getItem() == inventory.get(itemTradeSlot).getItem()) {
+			if (sameTradeItem(inventory.get(i), getSellItem())) {
 				if (ooStockWarning) {
 					this.ooStockWarning = false;
 					updateSigns();
@@ -540,8 +391,7 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 	public boolean hasInventorySpace() {
 		if (!inventory.get(itemTradeSlot).isEmpty()) {
 			for (int i = itemStorageSlot1; i <= itemStorageSlot9; i++) {
-				if (inventory.get(i).isEmpty() || (inventory.get(i).getItem() == inventory.get(itemTradeSlot).getItem()
-						&& inventory.get(i).getCount() < inventory.get(i).getMaxStackSize())) {
+				if (availableSpace(inventory.get(i), getSellItem()) > 0) {
 					if (inventoryFullWarning) {
 						this.inventoryFullWarning = false;
 						updateSigns();
@@ -623,48 +473,36 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 
 	private void setServerSlot(int slot, ItemStack stack) {
 		inventory.set(slot, stack);
-		int coinValue = CoinUtils.getCoinValue(stack);
-
-		int depositAmount = 0;
-		if (slot == itemCoinInputSlot) {
-			depositAmount = Math.min(stack.getCount(), (Integer.MAX_VALUE - coinSum) / coinValue);
-			if (!inventory.get(itemCardSlot).isEmpty() && inventory.get(itemCardSlot).hasTagCompound()
-					&& inventory.get(itemCardSlot).getItem() == UniversalCoins.Items.ender_card
-					&& getOwnerAccountBalance() != -1
-					&& getOwnerAccountBalance() + (depositAmount * coinValue) < Integer.MAX_VALUE) {
-				creditOwnerAccount(depositAmount * coinValue);
-			} else {
-				coinSum += depositAmount * coinValue;
+		if (slot == itemCoinInputSlot || slot == itemUserCoinInputSlot) {
+			boolean visitor = slot == itemUserCoinInputSlot;
+			int value = CoinUtils.getCoinValue(stack);
+			int balance = visitor ? userCoinSum : coinSum;
+			String account = enderAccount(visitor ? itemUserCardSlot : itemCardSlot);
+			UniversalAccounts bank = UniversalAccounts.getInstance();
+			long accountBalance = bank.getAccountBalance(account);
+			int toBank = accountBalance < 0 ? 0
+					: (int) Math.min(stack.getCount(), (Long.MAX_VALUE - accountBalance) / value);
+			if (toBank > 0 && bank.creditAccount(account, (long) toBank * value, false)) {
+				stack.shrink(toBank);
 			}
-			updateCoinsForPurchase();
-		}
-		if (slot == itemUserCoinInputSlot) {
-			depositAmount = Math.min(stack.getCount(), (Integer.MAX_VALUE - userCoinSum) / coinValue);
-			if (!inventory.get(itemUserCardSlot).isEmpty() && inventory.get(itemUserCardSlot).hasTagCompound()
-					&& inventory.get(itemUserCardSlot).getItem() == UniversalCoins.Items.ender_card
-					&& getUserAccountBalance() != -1
-					&& getUserAccountBalance() + (depositAmount * coinValue) < Integer.MAX_VALUE) {
-				creditUserAccount(depositAmount * coinValue);
+			int toMachine = Math.min(stack.getCount(), (Integer.MAX_VALUE - balance) / value);
+			if (visitor) {
+				userCoinSum += toMachine * value;
 			} else {
-				userCoinSum += depositAmount * coinValue;
+				coinSum += toMachine * value;
+				updateCoinsForPurchase();
 			}
-		}
-		inventory.get(slot).shrink(depositAmount);
-		if (inventory.get(slot).getCount() == 0) {
-			inventory.set(slot, ItemStack.EMPTY);
-		}
-		if (slot == itemCardSlot) {
+			stack.shrink(toMachine);
+			if (stack.isEmpty()) {
+				inventory.set(slot, ItemStack.EMPTY);
+			}
+		} else if (slot == itemCardSlot) {
 			updateCoinsForPurchase();
-		}
-		if (slot == itemUserCardSlot && !inventory.get(itemUserCardSlot).isEmpty()
-				&& inventory.get(itemUserCardSlot).getItem() instanceof ItemEnderCard && getUserAccountBalance() != -1
-				&& getUserAccountBalance() + userCoinSum < Integer.MAX_VALUE) {
-			creditUserAccount(userCoinSum);
+		} else if (slot == itemUserCardSlot && userCoinSum > 0
+				&& UniversalAccounts.getInstance().creditAccount(enderAccount(slot), userCoinSum, false)) {
 			userCoinSum = 0;
 		}
-		checkSellingInventory(); // update inventory status
-		hasInventorySpace();
-		updateVendor();
+		refreshInventory();
 	}
 
 	public String getName() {
@@ -691,137 +529,41 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 				new UCVendorServerMessage(pos.getX(), pos.getY(), pos.getZ(), itemPrice, blockOwner, infiniteMode));
 	}
 
+	@Override
 	public void readFromNBT(NBTTagCompound tagCompound) {
 		super.readFromNBT(tagCompound);
 		this.inventory = NonNullList.<ItemStack> withSize(this.getSizeInventory(), ItemStack.EMPTY);
 		ItemStackHelper.loadAllItems(tagCompound, this.inventory);
-		try {
-			coinSum = tagCompound.getInteger("CoinSum");
-		} catch (Throwable ex2) {
-			coinSum = 0;
-		}
-		try {
-			userCoinSum = tagCompound.getInteger("UserCoinSum");
-		} catch (Throwable ex2) {
-			userCoinSum = 0;
-		}
-		try {
-			itemPrice = tagCompound.getInteger("ItemPrice");
-		} catch (Throwable ex2) {
-			itemPrice = 0;
-		}
-		try {
-			infiniteMode = tagCompound.getBoolean("Infinite");
-		} catch (Throwable ex2) {
-			infiniteMode = false;
-		}
-		try {
-			sellMode = tagCompound.getBoolean("Mode");
-		} catch (Throwable ex2) {
-			sellMode = false;
-		}
-		try {
-			ooStockWarning = tagCompound.getBoolean("OutOfStock");
-		} catch (Throwable ex2) {
-			ooStockWarning = false;
-		}
-		try {
-			ooCoinsWarning = tagCompound.getBoolean("OutOfCoins");
-		} catch (Throwable ex2) {
-			ooCoinsWarning = false;
-		}
-		try {
-			inventoryFullWarning = tagCompound.getBoolean("InventoryFull");
-		} catch (Throwable ex2) {
-			inventoryFullWarning = false;
-		}
-		try {
-			buyButtonActive = tagCompound.getBoolean("BuyButtonActive");
-		} catch (Throwable ex2) {
-			buyButtonActive = false;
-		}
-		try {
-			sellButtonActive = tagCompound.getBoolean("SellButtonActive");
-		} catch (Throwable ex2) {
-			sellButtonActive = false;
-		}
-		try {
-			ironCoinBtnActive = tagCompound.getBoolean("ironCoinBtnActive");
-		} catch (Throwable ex2) {
-			ironCoinBtnActive = false;
-		}
-		try {
-			goldCoinBtnActive = tagCompound.getBoolean("goldCoinBtnActive");
-		} catch (Throwable ex2) {
-			goldCoinBtnActive = false;
-		}
-		try {
-			emeraldCoinBtnActive = tagCompound.getBoolean("emeraldCoinBtnActive");
-		} catch (Throwable ex2) {
-			emeraldCoinBtnActive = false;
-		}
-		try {
-			diamondCoinBtnActive = tagCompound.getBoolean("diamondCoinBtnActive");
-		} catch (Throwable ex2) {
-			diamondCoinBtnActive = false;
-		}
-		try {
-			obsidianCoinBtnActive = tagCompound.getBoolean("obsidianCoinBtnActive");
-		} catch (Throwable ex2) {
-			obsidianCoinBtnActive = false;
-		}
-		try {
-			uironCoinBtnActive = tagCompound.getBoolean("uironCoinBtnActive");
-		} catch (Throwable ex2) {
-			uironCoinBtnActive = false;
-		}
-		try {
-			ugoldCoinBtnActive = tagCompound.getBoolean("ugoldCoinBtnActive");
-		} catch (Throwable ex2) {
-			ugoldCoinBtnActive = false;
-		}
-		try {
-			uemeraldCoinBtnActive = tagCompound.getBoolean("uemeraldCoinBtnActive");
-		} catch (Throwable ex2) {
-			uemeraldCoinBtnActive = false;
-		}
-		try {
-			udiamondCoinBtnActive = tagCompound.getBoolean("udiamondCoinBtnActive");
-		} catch (Throwable ex2) {
-			udiamondCoinBtnActive = false;
-		}
-		try {
-			uobsidianCoinBtnActive = tagCompound.getBoolean("uobsidianCoinBtnActive");
-		} catch (Throwable ex2) {
-			uobsidianCoinBtnActive = false;
-		}
-		try {
-			textColor = tagCompound.getInteger("TextColor");
-		} catch (Throwable ex2) {
-			textColor = 0x0;
-		}
-		try {
-			remoteX = tagCompound.getInteger("remoteX");
-		} catch (Throwable ex2) {
-			remoteX = 0;
-		}
-		try {
-			remoteY = tagCompound.getInteger("remoteY");
-		} catch (Throwable ex2) {
-			remoteY = 0;
-		}
-		try {
-			remoteZ = tagCompound.getInteger("remoteZ");
-		} catch (Throwable ex2) {
-			remoteZ = 0;
-		}
+		coinSum = Math.max(0, tagCompound.getInteger("CoinSum"));
+		userCoinSum = Math.max(0, tagCompound.getInteger("UserCoinSum"));
+		itemPrice = Math.max(0, tagCompound.getInteger("ItemPrice"));
+		infiniteMode = tagCompound.getBoolean("Infinite");
+		sellMode = tagCompound.getBoolean("Mode");
+		ooStockWarning = tagCompound.getBoolean("OutOfStock");
+		ooCoinsWarning = tagCompound.getBoolean("OutOfCoins");
+		inventoryFullWarning = tagCompound.getBoolean("InventoryFull");
+		buyButtonActive = tagCompound.getBoolean("BuyButtonActive");
+		sellButtonActive = tagCompound.getBoolean("SellButtonActive");
+		ironCoinBtnActive = tagCompound.getBoolean("ironCoinBtnActive");
+		goldCoinBtnActive = tagCompound.getBoolean("goldCoinBtnActive");
+		emeraldCoinBtnActive = tagCompound.getBoolean("emeraldCoinBtnActive");
+		diamondCoinBtnActive = tagCompound.getBoolean("diamondCoinBtnActive");
+		obsidianCoinBtnActive = tagCompound.getBoolean("obsidianCoinBtnActive");
+		uironCoinBtnActive = tagCompound.getBoolean("uironCoinBtnActive");
+		ugoldCoinBtnActive = tagCompound.getBoolean("ugoldCoinBtnActive");
+		uemeraldCoinBtnActive = tagCompound.getBoolean("uemeraldCoinBtnActive");
+		udiamondCoinBtnActive = tagCompound.getBoolean("udiamondCoinBtnActive");
+		uobsidianCoinBtnActive = tagCompound.getBoolean("uobsidianCoinBtnActive");
+		textColor = tagCompound.getInteger("TextColor");
+		remoteX = tagCompound.getInteger("remoteX");
+		remoteY = tagCompound.getInteger("remoteY");
+		remoteZ = tagCompound.getInteger("remoteZ");
 		stock.read(tagCompound);
 	}
 
 	@Override
 	public NBTTagCompound writeToNBT(NBTTagCompound tagCompound) {
 		super.writeToNBT(tagCompound);
-		NBTTagList itemList = new NBTTagList();
 		ItemStackHelper.saveAllItems(tagCompound, this.inventory);
 		tagCompound.setInteger("CoinSum", coinSum);
 		tagCompound.setInteger("UserCoinSum", userCoinSum);
@@ -886,77 +628,58 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 	}
 
 	public void checkRemoteStorage() {
-		if (remoteX != 0 && remoteY != 0 && remoteZ != 0 && !inventory.get(itemTradeSlot).isEmpty()) {
-			for (int i = itemStorageSlot1; i <= itemStorageSlot9; i++) {
-				if (inventory.get(i).isEmpty()) {
-					loadRemoteChunk(remoteX, remoteY, remoteZ);
-					TileEntity te = world.getTileEntity(new BlockPos(remoteX, remoteY, remoteZ));
-					if (te != null && te instanceof TileEntityChest) {
-						TileEntityChest chest = (TileEntityChest) te;
-						for (int j = 0; j < chest.getSizeInventory(); j++) {
-							if (inventory.get(i).isEmpty() && !chest.getStackInSlot(j).isEmpty()
-									&& chest.getStackInSlot(j).getItem() == inventory.get(itemTradeSlot).getItem()) {
-								inventory.set(i, chest.getStackInSlot(j));
-								chest.setInventorySlotContents(j, ItemStack.EMPTY);
-								checkSellingInventory();
-							}
-						}
-					}
-				}
+		ItemStack trade = getSellItem();
+		if (trade.isEmpty() || (remoteX == 0 && remoteY == 0 && remoteZ == 0)) {
+			return;
+		}
+		BlockPos remote = new BlockPos(remoteX, remoteY, remoteZ);
+		if (!world.isBlockLoaded(remote)) {
+			return;
+		}
+		TileEntity tile = world.getTileEntity(remote);
+		if (!(tile instanceof TileEntityChest)) {
+			return;
+		}
+		TileEntityChest chest = (TileEntityChest) tile;
+		int nextSlot = itemStorageSlot1;
+		boolean changed = false;
+		for (int source = 0; source < chest.getSizeInventory(); source++) {
+			ItemStack stack = chest.getStackInSlot(source);
+			if (!sameTradeItem(stack, trade)) {
+				continue;
 			}
+			while (nextSlot <= itemStorageSlot9 && !inventory.get(nextSlot).isEmpty()) {
+				nextSlot++;
+			}
+			if (nextSlot > itemStorageSlot9) {
+				break;
+			}
+			inventory.set(nextSlot, stack);
+			chest.setInventorySlotContents(source, ItemStack.EMPTY);
+			changed = true;
+		}
+		if (changed) {
+			checkSellingInventory();
+			markDirty();
 		}
 	}
 
 	public long getUserAccountBalance() {
-		if (!inventory.get(itemUserCardSlot).isEmpty() && inventory.get(itemUserCardSlot).hasTagCompound()
-				&& !world.isRemote) {
-			String accountNumber = inventory.get(itemUserCardSlot).getTagCompound().getString("Account");
-			return UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-		}
-		return -1;
-	}
-
-	public void debitUserAccount(int amount) {
-		if (!inventory.get(itemUserCardSlot).isEmpty() && inventory.get(itemUserCardSlot).hasTagCompound()
-				&& !world.isRemote) {
-			String accountNumber = inventory.get(itemUserCardSlot).getTagCompound().getString("Account");
-			UniversalAccounts.getInstance().debitAccount(accountNumber, amount, false);
-		}
-	}
-
-	public void creditUserAccount(int amount) {
-		if (!inventory.get(itemUserCardSlot).isEmpty() && inventory.get(itemUserCardSlot).hasTagCompound()
-				&& !world.isRemote) {
-			String accountNumber = inventory.get(itemUserCardSlot).getTagCompound().getString("Account");
-			UniversalAccounts.getInstance().creditAccount(accountNumber, amount, false);
-		}
+		return accountBalance(itemUserCardSlot);
 	}
 
 	public long getOwnerAccountBalance() {
-		if (!inventory.get(itemCardSlot).isEmpty() && inventory.get(itemCardSlot).hasTagCompound() && !world.isRemote) {
-			String accountNumber = inventory.get(itemCardSlot).getTagCompound().getString("Account");
-			return UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-		}
-		return -1;
+		return accountBalance(itemCardSlot);
 	}
 
-	public void debitOwnerAccount(int amount) {
-		if (!inventory.get(itemCardSlot).isEmpty() && inventory.get(itemCardSlot).hasTagCompound() && !world.isRemote) {
-			String accountNumber = inventory.get(itemCardSlot).getTagCompound().getString("Account");
-			UniversalAccounts.getInstance().debitAccount(accountNumber, amount, false);
-		}
+	private long accountBalance(int slot) {
+		String account = cardAccount(slot);
+		return world.isRemote || account.isEmpty() ? -1 : UniversalAccounts.getInstance().getAccountBalance(account);
 	}
 
-	public void creditOwnerAccount(int amount) {
-		if (!inventory.get(itemCardSlot).isEmpty() && inventory.get(itemCardSlot).hasTagCompound() && !world.isRemote) {
-			String accountNumber = inventory.get(itemCardSlot).getTagCompound().getString("Account");
-			UniversalAccounts.getInstance().creditAccount(accountNumber, amount, false);
-		}
-	}
-
-	private void loadRemoteChunk(int x, int y, int z) {
-		Chunk ch = world.getChunkFromChunkCoords(x, y);
-		world.getChunkProvider().provideChunk(ch.x, ch.z);
+	public boolean canUseWrench(EntityPlayer player) {
+		return player.getHeldItemMainhand().getItem() == UniversalCoins.Items.vendor_wrench
+				&& (player.capabilities.isCreativeMode || player.getName().equals(blockOwner));
 	}
 
 	public void onButtonPressed(int buttonId, boolean shiftPressed) {
@@ -986,6 +709,10 @@ public class TileVendor extends TileProtected implements IInventory, ISidedInven
 			onRetrieveButtonsPressed(buttonId, shiftPressed);
 		}
 		updateVendor();
+		if (buttonId == VendorGUI.idtcmButton || buttonId == VendorGUI.idtcpButton) {
+			updateSigns();
+		}
+		markDirty();
 	}
 
 	@Override

@@ -16,6 +16,7 @@ import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants;
 import universalcoins.UniversalCoins;
+import universalcoins.item.ItemUCCard;
 import universalcoins.net.ATMWithdrawalMessage;
 import universalcoins.util.CoinUtils;
 import universalcoins.util.UniversalAccounts;
@@ -24,10 +25,7 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 	private NonNullList<ItemStack> inventory = NonNullList.<ItemStack>withSize(2, ItemStack.EMPTY);
 	public static final int itemCoinSlot = 0;
 	public static final int itemCardSlot = 1;
-	public String blockOwner = "";
-	public String playerName = "";
 	public String playerUID = "";
-	public boolean inUse = false;
 	public boolean depositCoins = false;
 	public boolean withdrawCoins = false;
 	public boolean accountError = false;
@@ -36,15 +34,48 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 	public String accountNumber = "none";
 	public long accountBalance = 0;
 
+	private String withdrawalAccount = "";
+
+	public boolean openFor(EntityPlayer player) {
+		String uuid = player.getPersistentID().toString();
+		if (inUse || (!playerUID.isEmpty() && !playerUID.equals(uuid) && !isEmpty())) {
+			return false;
+		}
+		settleWithdrawal();
+		String account = UniversalAccounts.getInstance().getPlayerAccount(uuid);
+		if (coinWithdrawalAmount > 0 && !withdrawalAccount.equals(account)) {
+			return false;
+		}
+		playerName = player.getName();
+		playerUID = uuid;
+		inUse = true;
+		accountError = false;
+		readCard();
+		fillCoinSlot();
+		markDirty();
+		return true;
+	}
+
 	public void inUseCleanup() {
-		if (world.isRemote)
+		if (world.isRemote) {
 			return;
+		}
+		settleWithdrawal();
 		inUse = false;
 		withdrawCoins = false;
 		depositCoins = false;
 		accountNumber = "none";
 		accountBalance = 0;
+		markDirty();
 		updateTE();
+	}
+
+	private void settleWithdrawal() {
+		if (coinWithdrawalAmount <= 0
+				|| UniversalAccounts.getInstance().creditAccount(withdrawalAccount, coinWithdrawalAmount, false)) {
+			coinWithdrawalAmount = 0;
+			withdrawalAccount = "";
+		}
 	}
 
 	@Override
@@ -59,52 +90,60 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 
 	@Override
 	public ItemStack decrStackSize(int slot, int size) {
-		ItemStack stack = getStackInSlot(slot);
-		if (size < stack.getCount()) {
-			stack = stack.splitStack(size);
-		} else {
-			setInventorySlotContents(slot, ItemStack.EMPTY);
-		}
+		ItemStack removed = ItemStackHelper.getAndSplit(inventory, slot, size);
 		fillCoinSlot();
-		return stack;
-	}
-
-	// @Override
-	public ItemStack getStackInSlotOnClosing(int index) {
-		inUse = false;
-		return removeStackFromSlot(index);
+		markDirty();
+		return removed;
 	}
 
 	@Override
 	public void setInventorySlotContents(int slot, ItemStack stack) {
 		inventory.set(slot, stack);
-		if (slot == itemCoinSlot) {
-			int coinValue = CoinUtils.getCoinValue(stack);
-			if (depositCoins && coinValue > 0) {
-				long depositAmount = Math.min(stack.getCount(), (Long.MAX_VALUE - accountBalance) / coinValue);
-				if (!world.isRemote) {
-					UniversalAccounts.getInstance().creditAccount(accountNumber, depositAmount * coinValue, false);
-					accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-				}
-				ItemStack newStack = inventory.get(slot);
-				newStack.shrink((int) depositAmount);
-				inventory.set(slot, newStack);
-				if (inventory.get(slot).getCount() == 0) {
-					inventory.set(slot, ItemStack.EMPTY);
-				}
+		if (world != null && !world.isRemote) {
+			if (slot == itemCardSlot) {
+				readCard();
+			} else if (depositCoins) {
+				deposit();
 			}
 		}
-		if (slot == itemCardSlot && !world.isRemote)
+		markDirty();
+	}
 
-		{
-			if (!inventory.get(itemCardSlot).hasTagCompound()) {
-				return;
+	private void deposit() {
+		ItemStack stack = inventory.get(itemCoinSlot);
+		int value = CoinUtils.getCoinValue(stack);
+		if (value <= 0 || !authorized()) {
+			return;
+		}
+		UniversalAccounts bank = UniversalAccounts.getInstance();
+		long balance = bank.getAccountBalance(accountNumber);
+		if (balance < 0) {
+			return;
+		}
+		int count = (int) Math.min(stack.getCount(), (Long.MAX_VALUE - balance) / value);
+		long amount = (long) count * value;
+		if (count > 0 && bank.creditAccount(accountNumber, amount, false)) {
+			stack.shrink(count);
+			if (stack.isEmpty()) {
+				inventory.set(itemCoinSlot, ItemStack.EMPTY);
 			}
-			accountNumber = inventory.get(itemCardSlot).getTagCompound().getString("Account");
-			cardOwner = inventory.get(itemCardSlot).getTagCompound().getString("Owner");
-			accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
+			accountBalance = balance + amount;
 		}
 	}
+
+	private boolean authorized() {
+		return !playerUID.isEmpty() && !accountNumber.isEmpty() && !"none".equals(accountNumber)
+				&& accountNumber.equals(UniversalAccounts.getInstance().getPlayerAccount(playerUID));
+	}
+
+	private void readCard() {
+		NBTTagCompound card = inventory.get(itemCardSlot).getTagCompound();
+		accountNumber = card == null ? "none" : card.getString("Account");
+		cardOwner = card == null ? "" : card.getString("Owner");
+		long balance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
+		accountBalance = card == null ? 0 : authorized() ? balance : Math.min(0, balance);
+	}
+
 
 	@Override
 	public String getName() {
@@ -126,56 +165,42 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 	}
 
 	@Override
-	public void readFromNBT(NBTTagCompound tagCompound) {
-		super.readFromNBT(tagCompound);
-
-		NBTTagList tagList = tagCompound.getTagList("Inventory", Constants.NBT.TAG_COMPOUND);
-		for (int i = 0; i < tagList.tagCount(); i++) {
-			NBTTagCompound tag = (NBTTagCompound) tagList.getCompoundTagAt(i);
-			byte slot = tag.getByte("Slot");
+	public void readFromNBT(NBTTagCompound tag) {
+		super.readFromNBT(tag);
+		inventory.clear();
+		NBTTagList items = tag.getTagList("Inventory", Constants.NBT.TAG_COMPOUND);
+		for (int index = 0; index < items.tagCount(); index++) {
+			NBTTagCompound item = items.getCompoundTagAt(index);
+			int slot = item.getByte("Slot");
 			if (slot >= 0 && slot < inventory.size()) {
-				inventory.get(slot).deserializeNBT(tag);
+				inventory.set(slot, new ItemStack(item));
 			}
 		}
-		try {
-			blockOwner = tagCompound.getString("BlockOwner");
-		} catch (Throwable ex2) {
-			blockOwner = null;
+		if ("none".equals(blockOwner) && !tag.getString("BlockOwner").isEmpty()) {
+			blockOwner = tag.getString("BlockOwner");
 		}
-		try {
-			inUse = tagCompound.getBoolean("InUse");
-		} catch (Throwable ex2) {
-			inUse = false;
+		playerUID = tag.getString("PlayerUID");
+		depositCoins = tag.getBoolean("DepositCoins");
+		withdrawCoins = tag.getBoolean("WithdrawCoins");
+		accountError = tag.getBoolean("AccountError");
+		coinWithdrawalAmount = Math.max(0, tag.getInteger("CoinWithdrawalAmount"));
+		cardOwner = tag.getString("CardOwner");
+		accountNumber = tag.hasKey("accountNumber") ? tag.getString("accountNumber") : "none";
+		accountBalance = tag.getLong("accountBalance");
+		withdrawalAccount = tag.getString("WithdrawalAccount");
+		if (withdrawalAccount.isEmpty() && coinWithdrawalAmount > 0) {
+			withdrawalAccount = !"none".equals(accountNumber) ? accountNumber
+					: inventory.get(itemCardSlot).hasTagCompound()
+						? inventory.get(itemCardSlot).getTagCompound().getString("Account") : "";
 		}
-		try {
-			depositCoins = tagCompound.getBoolean("DepositCoins");
-		} catch (Throwable ex2) {
+	}
+
+	@Override
+	public void onLoad() {
+		super.onLoad();
+		if (!world.isRemote) {
 			depositCoins = false;
-		}
-		try {
-			withdrawCoins = tagCompound.getBoolean("WithdrawCoins");
-		} catch (Throwable ex2) {
 			withdrawCoins = false;
-		}
-		try {
-			coinWithdrawalAmount = tagCompound.getInteger("CoinWithdrawalAmount");
-		} catch (Throwable ex2) {
-			coinWithdrawalAmount = 0;
-		}
-		try {
-			cardOwner = tagCompound.getString("CardOwner");
-		} catch (Throwable ex2) {
-			cardOwner = "";
-		}
-		try {
-			accountNumber = tagCompound.getString("accountNumber");
-		} catch (Throwable ex2) {
-			accountNumber = "none";
-		}
-		try {
-			accountBalance = tagCompound.getLong("accountBalance");
-		} catch (Throwable ex2) {
-			accountBalance = 0;
 		}
 	}
 
@@ -185,7 +210,7 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 		NBTTagList itemList = new NBTTagList();
 		for (int i = 0; i < inventory.size(); i++) {
 			ItemStack stack = inventory.get(i);
-			if (stack != null) {
+			if (!stack.isEmpty()) {
 				NBTTagCompound tag = new NBTTagCompound();
 				tag.setByte("Slot", (byte) i);
 				stack.writeToNBT(tag);
@@ -194,7 +219,9 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 		}
 		tagCompound.setTag("Inventory", itemList);
 		tagCompound.setString("BlockOwner", blockOwner);
-		tagCompound.setBoolean("InUse", inUse);
+		tagCompound.setString("PlayerUID", playerUID);
+		tagCompound.setBoolean("AccountError", accountError);
+		tagCompound.setString("WithdrawalAccount", withdrawalAccount);
 		tagCompound.setBoolean("DepositCoins", depositCoins);
 		tagCompound.setBoolean("WithdrawCoins", withdrawCoins);
 		tagCompound.setInteger("CoinWithdrawalAmount", coinWithdrawalAmount);
@@ -202,7 +229,6 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 		tagCompound.setString("accountNumber", accountNumber);
 		tagCompound.setLong("accountBalance", accountBalance);
 
-		markDirty();
 		return tagCompound;
 	}
 
@@ -211,116 +237,106 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 		return true;
 	}
 
-	public void onButtonPressed(int functionId) {
-		if (world.isRemote)
+	public void onButtonPressed(int function) {
+		if (world.isRemote || !inUse || function < 1 || function > 6) {
 			return;
-		accountError = false; // reset error state
-		// handle function IDs sent from CardStationGUI
-		// function1 - new card
-		// function2 - transfer account
-		// function3 - deposit
-		// function4 - withdraw
-		// function5 - get account info
-		// function6 - destroy invalid card
-		if (functionId == 1) {
-			accountNumber = UniversalAccounts.getInstance().getOrCreatePlayerAccount(playerUID);
-			if (UniversalAccounts.getInstance().getAccountBalance(accountNumber) > 1000000) {
-				inventory.set(itemCardSlot, new ItemStack(UniversalCoins.Items.ender_card, 1));
-			} else {
-				inventory.set(itemCardSlot, new ItemStack(UniversalCoins.Items.uc_card, 1));
-			}
-			inventory.get(itemCardSlot).setTagCompound(new NBTTagCompound());
-			inventory.get(itemCardSlot).getTagCompound().setString("Name", playerName);
-			inventory.get(itemCardSlot).getTagCompound().setString("Owner", playerUID);
-			inventory.get(itemCardSlot).getTagCompound().setString("Account", accountNumber);
-			accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-			cardOwner = playerUID;
 		}
-		if (functionId == 2) {
-			if (!(UniversalAccounts.getInstance().getPlayerAccount(playerUID).matches(""))) {
-				UniversalAccounts.getInstance().transferPlayerAccount(playerUID);
-				inventory.set(itemCardSlot, new ItemStack(UniversalCoins.Items.uc_card, 1));
-				inventory.get(itemCardSlot).setTagCompound(new NBTTagCompound());
-				inventory.get(itemCardSlot).getTagCompound().setString("Name", playerName);
-				inventory.get(itemCardSlot).getTagCompound().setString("Owner", playerUID);
-				inventory.get(itemCardSlot).getTagCompound().setString("Account",
-						UniversalAccounts.getInstance().getPlayerAccount(playerUID));
+		if (function != 4) {
+			accountError = false;
+		}
+		depositCoins = false;
+		switch (function) {
+			case 1:
+				issueCard(false);
+				break;
+			case 2:
+				issueCard(true);
+				break;
+			case 3:
+				depositCoins = authorized() && !withdrawCoins && coinWithdrawalAmount == 0;
+				if (depositCoins) {
+					deposit();
+				}
+				break;
+			case 4:
+				fillCoinSlot();
+				break;
+			case 5:
+				accountNumber = UniversalAccounts.getInstance().getPlayerAccount(playerUID);
+				if (accountNumber.isEmpty()) {
+					accountNumber = "none";
+				} else {
+					cardOwner = playerUID;
+				}
 				accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-				cardOwner = playerUID;
-			}
+				break;
+			case 6:
+				NBTTagCompound card = inventory.get(itemCardSlot).getTagCompound();
+				if (card == null || UniversalAccounts.getInstance().getAccountBalance(card.getString("Account")) < 0) {
+					inventory.set(itemCardSlot, ItemStack.EMPTY);
+					readCard();
+				}
+				break;
+			default:
+				break;
 		}
-		if (functionId == 3) {
-			// set to true if player presses deposit button, reset on any other
-			// button press
-			depositCoins = true;
-			withdrawCoins = false;
-			// set account number if not already set and we have a card present
-			if (accountNumber.matches("none") && inventory.get(itemCardSlot) != null) {
-				accountNumber = inventory.get(itemCardSlot).getTagCompound().getString("Account");
-			}
+		markDirty();
+	}
+
+	private void issueCard(boolean replaceAccount) {
+		ItemStack oldCard = inventory.get(itemCardSlot);
+		if (coinWithdrawalAmount > 0 || !oldCard.isEmpty() && !playerUID.equals(cardOwner)) {
+			return;
+		}
+		UniversalAccounts bank = UniversalAccounts.getInstance();
+		if (replaceAccount) {
+			bank.transferPlayerAccount(playerUID);
+			accountNumber = bank.getPlayerAccount(playerUID);
 		} else {
-			depositCoins = false;
+			accountNumber = bank.getOrCreatePlayerAccount(playerUID);
 		}
-		if (functionId == 4) {
-			withdrawCoins = true;
-			depositCoins = false;
-			fillCoinSlot();
-		} else
-			withdrawCoins = false;
-		if (functionId == 5) {
-			String storedAccount = UniversalAccounts.getInstance().getPlayerAccount(playerUID);
-			if (!storedAccount.matches("")) {
-				accountNumber = storedAccount;
-				cardOwner = playerUID; // needed for new card auth
-				accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
-			}
+		if (accountNumber.isEmpty()) {
+			return;
 		}
-		if (functionId == 6) {
-			inventory.set(itemCardSlot, ItemStack.EMPTY);
-			inUseCleanup();
-		}
+		accountBalance = bank.getAccountBalance(accountNumber);
+		ItemStack card = new ItemStack(!replaceAccount && accountBalance > 1_000_000
+				? UniversalCoins.Items.ender_card : UniversalCoins.Items.uc_card);
+		ItemUCCard.bind(card, playerName, playerUID, accountNumber);
+		inventory.set(itemCardSlot, card);
+		cardOwner = playerUID;
 	}
 
 	public void startCoinWithdrawal(int amount) {
-		if (UniversalAccounts.getInstance().debitAccount(accountNumber, amount, false)) {
+		UniversalAccounts bank = UniversalAccounts.getInstance();
+		accountError = world.isRemote || !inUse || !authorized() || amount <= 0
+				|| coinWithdrawalAmount > 0 || !inventory.get(itemCoinSlot).isEmpty()
+				|| !bank.debitAccount(accountNumber, amount, false);
+		if (!accountError) {
+			depositCoins = false;
+			withdrawalAccount = accountNumber;
 			coinWithdrawalAmount = amount;
-			accountBalance = UniversalAccounts.getInstance().getAccountBalance(accountNumber);
+			accountBalance = bank.getAccountBalance(accountNumber);
+			fillCoinSlot();
 		}
+		markDirty();
 	}
 
 	public void fillCoinSlot() {
-		if (inventory.get(itemCoinSlot) == ItemStack.EMPTY && coinWithdrawalAmount > 0) {
-			if (coinWithdrawalAmount >= UniversalCoins.coinValues[4]) {
-				inventory.set(itemCoinSlot, new ItemStack(UniversalCoins.Items.obsidian_coin));
-				inventory.get(itemCoinSlot)
-						.setCount((int) Math.min(coinWithdrawalAmount / UniversalCoins.coinValues[4], 64));
-				coinWithdrawalAmount -= inventory.get(itemCoinSlot).getCount() * UniversalCoins.coinValues[4];
-			} else if (coinWithdrawalAmount >= UniversalCoins.coinValues[3]) {
-				inventory.set(itemCoinSlot, new ItemStack(UniversalCoins.Items.diamond_coin));
-				inventory.get(itemCoinSlot)
-						.setCount((int) Math.min(coinWithdrawalAmount / UniversalCoins.coinValues[3], 64));
-				coinWithdrawalAmount -= inventory.get(itemCoinSlot).getCount() * UniversalCoins.coinValues[3];
-			} else if (coinWithdrawalAmount >= UniversalCoins.coinValues[2]) {
-				inventory.set(itemCoinSlot, new ItemStack(UniversalCoins.Items.emerald_coin));
-				inventory.get(itemCoinSlot)
-						.setCount((int) Math.min(coinWithdrawalAmount / UniversalCoins.coinValues[2], 64));
-				coinWithdrawalAmount -= inventory.get(itemCoinSlot).getCount() * UniversalCoins.coinValues[2];
-			} else if (coinWithdrawalAmount >= UniversalCoins.coinValues[1]) {
-				inventory.set(itemCoinSlot, new ItemStack(UniversalCoins.Items.gold_coin));
-				inventory.get(itemCoinSlot)
-						.setCount((int) Math.min(coinWithdrawalAmount / UniversalCoins.coinValues[1], 64));
-				coinWithdrawalAmount -= inventory.get(itemCoinSlot).getCount() * UniversalCoins.coinValues[1];
-			} else if (coinWithdrawalAmount >= UniversalCoins.coinValues[0]) {
-				inventory.set(itemCoinSlot, new ItemStack(UniversalCoins.Items.iron_coin));
-				inventory.get(itemCoinSlot)
-						.setCount((int) Math.min(coinWithdrawalAmount / UniversalCoins.coinValues[0], 64));
-				coinWithdrawalAmount -= inventory.get(itemCoinSlot).getCount() * UniversalCoins.coinValues[0];
-			}
+		if (world == null || world.isRemote || !inventory.get(itemCoinSlot).isEmpty()) {
+			return;
 		}
 		if (coinWithdrawalAmount <= 0) {
 			withdrawCoins = false;
-			coinWithdrawalAmount = 0;
+			withdrawalAccount = "";
+			return;
 		}
+		int tier = CoinUtils.largestTierWithin(coinWithdrawalAmount);
+		int value = UniversalCoins.coinValues[tier];
+		int count = Math.min(coinWithdrawalAmount / value, CoinUtils.item(tier).getItemStackLimit());
+		inventory.set(itemCoinSlot, CoinUtils.stack(tier, count));
+		coinWithdrawalAmount -= count * value;
+		withdrawCoins = true;
+		markDirty();
 	}
 
 	@Override
@@ -330,7 +346,7 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 
 	@Override
 	public int[] getSlotsForFace(EnumFacing side) {
-		return null;
+		return new int[0];
 	}
 
 	@Override
@@ -382,8 +398,8 @@ public class TileATM extends TileProtected implements IInventory, ISidedInventor
 	}
 
 	@Override
-	public boolean shouldRefresh(World world, BlockPos pos, IBlockState oldState, IBlockState newSate) {
-		return false;
+	public boolean shouldRefresh(World world, BlockPos pos, IBlockState oldState, IBlockState newState) {
+		return oldState.getBlock() != newState.getBlock();
 	}
 
 	@Override

@@ -69,7 +69,7 @@ public class BlockUCStandingSign extends BlockStandingSign {
 		TileEntity tileEntity = worldIn.getTileEntity(pos);
 		if (tileEntity != null && tileEntity instanceof TileUCSign) {
 			TileUCSign tentity = (TileUCSign) tileEntity;
-			if (playerIn.getName().matches(tentity.blockOwner)) {
+			if (playerIn.getName().equals(tentity.blockOwner)) {
 				playerIn.openGui(UniversalCoins.instance, 0, worldIn, pos.getX(), pos.getY(), pos.getZ());
 			}
 			return true;

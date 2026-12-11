@@ -12,7 +12,6 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.World;
-import net.minecraft.world.gen.structure.MapGenStructureIO;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureVillagePieces;
@@ -31,7 +30,6 @@ public class ComponentVillageBank extends StructureVillagePieces.Village {
 		super(startPiece, p5);
 		this.boundingBox = box;
 		this.setCoordBaseMode(facing);
-		MapGenStructureIO.registerStructureComponent(ComponentVillageBank.class, "ViUB");
 	}
 
 	public static ComponentVillageBank buildComponent(Start startPiece, List pieces, Random random, int p1, int p2,

@@ -2,50 +2,31 @@ package universalcoins.container;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import universalcoins.tileentity.TileVendor;
 
-public class ContainerVendor extends Container {
-	private TileVendor tileEntity;
+public class ContainerVendor extends ContainerMachine<TileVendor> {
 	private boolean lastOoStock, lastOoCoins, lastInvFull, lastSellMode, lastInUse, lastIronCoinBtnActive,
 			lastGoldCoinBtnActive, lastEmeraldCoinBtnActive, lastDiamondCoinBtnActive, lastObsidianCoinBtnActive;
 	private int lastCoinSum, lastUserCoinSum, lastItemPrice, lastTextColor;
 
 	public ContainerVendor(InventoryPlayer inventoryPlayer, TileVendor tEntity) {
-		tileEntity = tEntity;
+		super(inventoryPlayer, tEntity);
 
 		// add all the inventory storage slots
 		for (int i = 0; i < 9; i++) {
-			addSlotToContainer(new Slot(tileEntity, TileVendor.itemStorageSlot1 + i, 8 + i * 18, 96));
+			addSlotToContainer(new Slot(tile, TileVendor.itemStorageSlot1 + i, 8 + i * 18, 96));
 		}
-		addSlotToContainer(new Slot(tileEntity, TileVendor.itemTradeSlot, 9, 17));
-		addSlotToContainer(new UCSlotCoinInput(tileEntity, TileVendor.itemCoinInputSlot, 35, 55));
-		addSlotToContainer(new UCSlotCard(tileEntity, TileVendor.itemCardSlot, 17, 55));
-		addSlotToContainer(new UCSlotOutput(tileEntity, TileVendor.itemCoinOutputSlot, 152, 55));
+		addSlotToContainer(new Slot(tile, TileVendor.itemTradeSlot, 9, 17));
+		addSlotToContainer(new UCSlotCoinInput(tile, TileVendor.itemCoinInputSlot, 35, 55));
+		addSlotToContainer(new UCSlotCard(tile, TileVendor.itemCardSlot, 17, 55));
+		addSlotToContainer(new UCSlotOutput(tile, TileVendor.itemCoinOutputSlot, 152, 55));
 
 		// commonly used vanilla code that adds the player's inventory
-		bindPlayerInventory(inventoryPlayer);
-	}
-
-	@Override
-	public boolean canInteractWith(EntityPlayer player) {
-		return tileEntity.isUsableByPlayer(player);
-	}
-
-	void bindPlayerInventory(InventoryPlayer inventoryPlayer) {
-		for (int i = 0; i < 3; i++) {
-			for (int j = 0; j < 9; j++) {
-				addSlotToContainer(new Slot(inventoryPlayer, j + i * 9 + 9, 8 + j * 18, 119 + i * 18));
-			}
-		}
-
-		for (int i = 0; i < 9; i++) {
-			addSlotToContainer(new Slot(inventoryPlayer, i, 8 + i * 18, 177));
-		}
+		bindPlayerInventory(8, 119);
 	}
 
 	@Override
@@ -71,7 +52,7 @@ public class ContainerVendor extends Container {
 				slot.onSlotChanged();
 			}
 		}
-		tileEntity.update();
+		tile.updateVendor();
 		return itemstack;
 	}
 
@@ -81,34 +62,34 @@ public class ContainerVendor extends Container {
 	public void detectAndSendChanges() {
 		super.detectAndSendChanges();
 
-		if (this.lastOoStock != this.tileEntity.ooStockWarning || this.lastOoCoins != this.tileEntity.ooCoinsWarning
-				|| this.lastInvFull != this.tileEntity.inventoryFullWarning
-				|| this.lastCoinSum != this.tileEntity.coinSum || this.lastUserCoinSum != this.tileEntity.userCoinSum
-				|| this.lastItemPrice != this.tileEntity.itemPrice || this.lastSellMode != this.tileEntity.sellMode
-				|| this.lastTextColor != this.tileEntity.textColor
-				|| this.lastIronCoinBtnActive != this.tileEntity.ironCoinBtnActive
-				|| this.lastGoldCoinBtnActive != this.tileEntity.goldCoinBtnActive
-				|| this.lastEmeraldCoinBtnActive != this.tileEntity.emeraldCoinBtnActive
-				|| this.lastDiamondCoinBtnActive != this.tileEntity.diamondCoinBtnActive
-				|| this.lastObsidianCoinBtnActive != this.tileEntity.obsidianCoinBtnActive
-				|| this.lastInUse != this.tileEntity.inUse) {
+		if (this.lastOoStock != tile.ooStockWarning || this.lastOoCoins != tile.ooCoinsWarning
+				|| this.lastInvFull != tile.inventoryFullWarning
+				|| this.lastCoinSum != tile.coinSum || this.lastUserCoinSum != tile.userCoinSum
+				|| this.lastItemPrice != tile.itemPrice || this.lastSellMode != tile.sellMode
+				|| this.lastTextColor != tile.textColor
+				|| this.lastIronCoinBtnActive != tile.ironCoinBtnActive
+				|| this.lastGoldCoinBtnActive != tile.goldCoinBtnActive
+				|| this.lastEmeraldCoinBtnActive != tile.emeraldCoinBtnActive
+				|| this.lastDiamondCoinBtnActive != tile.diamondCoinBtnActive
+				|| this.lastObsidianCoinBtnActive != tile.obsidianCoinBtnActive
+				|| this.lastInUse != tile.inUse) {
 			// update
-			tileEntity.updateTE();
+			tile.updateTE();
 
-			this.lastOoStock = this.tileEntity.ooStockWarning;
-			this.lastOoCoins = this.tileEntity.ooCoinsWarning;
-			this.lastInvFull = this.tileEntity.inventoryFullWarning;
-			this.lastCoinSum = this.tileEntity.coinSum;
-			this.lastUserCoinSum = this.tileEntity.userCoinSum;
-			this.lastItemPrice = this.tileEntity.itemPrice;
-			this.lastSellMode = this.tileEntity.sellMode;
-			this.lastTextColor = this.tileEntity.textColor;
-			this.lastIronCoinBtnActive = this.tileEntity.ironCoinBtnActive;
-			this.lastGoldCoinBtnActive = this.tileEntity.goldCoinBtnActive;
-			this.lastEmeraldCoinBtnActive = this.tileEntity.emeraldCoinBtnActive;
-			this.lastDiamondCoinBtnActive = this.tileEntity.diamondCoinBtnActive;
-			this.lastObsidianCoinBtnActive = this.tileEntity.obsidianCoinBtnActive;
-			this.lastInUse = this.tileEntity.inUse;
+			this.lastOoStock = tile.ooStockWarning;
+			this.lastOoCoins = tile.ooCoinsWarning;
+			this.lastInvFull = tile.inventoryFullWarning;
+			this.lastCoinSum = tile.coinSum;
+			this.lastUserCoinSum = tile.userCoinSum;
+			this.lastItemPrice = tile.itemPrice;
+			this.lastSellMode = tile.sellMode;
+			this.lastTextColor = tile.textColor;
+			this.lastIronCoinBtnActive = tile.ironCoinBtnActive;
+			this.lastGoldCoinBtnActive = tile.goldCoinBtnActive;
+			this.lastEmeraldCoinBtnActive = tile.emeraldCoinBtnActive;
+			this.lastDiamondCoinBtnActive = tile.diamondCoinBtnActive;
+			this.lastObsidianCoinBtnActive = tile.obsidianCoinBtnActive;
+			this.lastInUse = tile.inUse;
 		}
 
 	}
@@ -116,11 +97,12 @@ public class ContainerVendor extends Container {
 	@SideOnly(Side.CLIENT)
 	public void updateProgressBar(int par1, int par2) {
 		if (par1 == 0) {
-			// this.tileEntity.autoMode = par2;
+			// tile.autoMode = par2;
 		}
 	}
 
-	public void onContainerClosed(EntityPlayer par1EntityPlayer) {
-		this.tileEntity.inUseCleanup();
+	public void onContainerClosed(EntityPlayer player) {
+		super.onContainerClosed(player);
+		tile.inUseCleanup();
 	}
 }

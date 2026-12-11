@@ -19,6 +19,7 @@ import net.minecraft.world.storage.loot.functions.LootFunction;
 import net.minecraft.world.storage.loot.functions.SetCount;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.client.model.ModelLoader;
+import net.minecraft.world.gen.structure.MapGenStructureIO;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
@@ -95,8 +96,12 @@ import universalcoins.tileentity.TileUCSign;
 import universalcoins.tileentity.TileVendor;
 import universalcoins.tileentity.TileVendorBlock;
 import universalcoins.tileentity.TileVendorFrame;
+import universalcoins.util.CoinUtils;
 import universalcoins.util.UCItemPricer;
 import universalcoins.util.UCPlayerPickupEventHandler;
+import universalcoins.worldgen.ComponentVillageBank;
+import universalcoins.worldgen.ComponentVillageShop;
+import universalcoins.worldgen.ComponentVillageTrade;
 import universalcoins.worldgen.VillageGenBank;
 import universalcoins.worldgen.VillageGenShop;
 import universalcoins.worldgen.VillageGenTrade;
@@ -265,8 +270,7 @@ public class UniversalCoins {
 		// coin values
 		Property coinProperty = config.get("coins", "Coin Values", new int[] { 1, 10, 100, 1000, 10000 },
 				"Set coin values. First value is not configureable and will be set to 1");
-		coinValues = coinProperty.getIntList();
-		coinValues[0] = 1; // Override any user set values.
+		coinValues = CoinUtils.valuesFromConfig(coinProperty.getIntList());
 
 		// loot
 		Property mobDrops = config.get("Loot", "Mob Drops", true,
@@ -356,6 +360,9 @@ public class UniversalCoins {
 		NetworkRegistry.INSTANCE.registerGuiHandler(this, new GuiHandler());
 
 		// worldgen
+		MapGenStructureIO.registerStructureComponent(ComponentVillageBank.class, "ViUB");
+		MapGenStructureIO.registerStructureComponent(ComponentVillageShop.class, "ViUS");
+		MapGenStructureIO.registerStructureComponent(ComponentVillageTrade.class, "ViUT");
 		if (bankGenWeight > 0) {
 			VillageGenBank villageHandler = new VillageGenBank();
 			VillagerRegistry.instance().registerVillageCreationHandler(villageHandler);

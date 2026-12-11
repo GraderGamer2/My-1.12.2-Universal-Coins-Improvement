@@ -1,19 +1,14 @@
 package universalcoins.net;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
-import net.minecraftforge.fml.relauncher.Side;
 import universalcoins.tileentity.TileVendor;
-import universalcoins.tileentity.TileVendorBlock;
-import universalcoins.tileentity.TileVendorFrame;
+import universalcoins.tileentity.TileProtected;
+import universalcoins.container.ContainerVendor;
+import universalcoins.container.ContainerVendorWrench;
 
 public class UCVendorServerMessage implements IMessage, IMessageHandler<UCVendorServerMessage, IMessage> {
 	private int x, y, z, itemPrice;
@@ -53,40 +48,29 @@ public class UCVendorServerMessage implements IMessage, IMessageHandler<UCVendor
 	}
 
 	@Override
-	public IMessage onMessage(final UCVendorServerMessage message, final MessageContext ctx) {
-		Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				processMessage(message, ctx);
+	public IMessage onMessage(UCVendorServerMessage message, MessageContext context) {
+		MachineMessages.onServer(context, player -> {
+			TileProtected tile = MachineMessages.openMachine(player, message.x, message.y, message.z);
+			if (!(tile instanceof TileVendor) || message.itemPrice < 0) {
+				return;
 			}
-		};
-		if (ctx.side == Side.CLIENT) {
-			Minecraft.getMinecraft().addScheduledTask(task);
-		} else if (ctx.side == Side.SERVER) {
-			EntityPlayerMP playerEntity = ctx.getServerHandler().player;
-			if (playerEntity == null) {
-				return null;
+			TileVendor vendor = (TileVendor) tile;
+			if (player.openContainer instanceof ContainerVendorWrench && vendor.canUseWrench(player)) {
+				if (message.blockOwner.length() > 100) {
+					return;
+				}
+				vendor.blockOwner = message.blockOwner.isEmpty() ? "none" : message.blockOwner;
+				vendor.infiniteMode = message.infinite;
+			} else if (player.openContainer instanceof ContainerVendor && player.getName().equals(vendor.blockOwner)) {
+				vendor.itemPrice = message.itemPrice;
+			} else {
+				return;
 			}
-			playerEntity.getServerWorld().addScheduledTask(task);
-		}
+			vendor.updateVendor();
+			vendor.updateSigns();
+			vendor.markDirty();
+			vendor.updateTE();
+		});
 		return null;
-	}
-
-	private void processMessage(UCVendorServerMessage message, final MessageContext ctx) {
-		World world = ctx.getServerHandler().player.world;
-
-		TileEntity tileEntity = world.getTileEntity(new BlockPos(message.x, message.y, message.z));
-		if (tileEntity instanceof TileVendor) {
-			TileVendor tEntity = (TileVendor) tileEntity;
-			tEntity.itemPrice = message.itemPrice;
-			tEntity.blockOwner = message.blockOwner;
-			tEntity.infiniteMode = message.infinite;
-		}
-		if (tileEntity instanceof TileVendorFrame) {
-			((TileVendorFrame) tileEntity).updateSigns();
-		}
-		if (tileEntity instanceof TileVendorBlock) {
-			((TileVendorBlock) tileEntity).updateSigns();
-		}
 	}
 }

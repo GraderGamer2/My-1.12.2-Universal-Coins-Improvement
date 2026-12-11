@@ -1,27 +1,17 @@
 package universalcoins.util;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Random;
 import java.util.Set;
-import java.util.StringTokenizer;
+import java.util.function.Predicate;
 
-import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -33,673 +23,359 @@ import net.minecraft.item.crafting.Ingredient;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.PotionType;
-import net.minecraft.potion.PotionUtils;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.fml.common.FMLLog;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
 import net.minecraftforge.oredict.OreDictionary;
-import net.minecraftforge.oredict.OreIngredient;
 import universalcoins.UniversalCoins;
 
-public class UCItemPricer {
+public final class UCItemPricer {
+    private static final UCItemPricer INSTANCE = new UCItemPricer();
 
-	private static final UCItemPricer instance = new UCItemPricer();
+    private final UCPriceFiles files = new UCPriceFiles();
+    private final Map<String, Integer> prices = new HashMap<>();
+    private final Map<Item, Set<Integer>> variants = new HashMap<>();
+    private List<VendorOffer> stock;
 
-	private static final Map<String, Integer> ucPriceMap = new HashMap<String, Integer>(0);
-	private static String configPath = FMLInjectionData.data()[6] + "/config/universalcoins/";
-	private Random random = new Random();
+    private UCItemPricer() {
+    }
 
-	public static UCItemPricer getInstance() {
-		return instance;
-	}
+    public static UCItemPricer getInstance() {
+        return INSTANCE;
+    }
 
-	private UCItemPricer() {
+    public void loadConfigs() {
+        variants.clear();
+        stock = null;
+        if (files.exists()) {
+            try {
+                Map<String, Integer> loaded = files.load();
+                prices.clear();
+                prices.putAll(loaded);
+            } catch (IOException error) {
+                FMLLog.log.warn("Universal Coins could not read the price lists", error);
+            }
+            return;
+        }
 
-	}
+        prices.clear();
+        addRegistryPrices();
+        resetDefaults();
+        priceCoins();
+        priceCraftedItems();
+        priceSmeltedItems();
+        savePriceLists();
+    }
 
-	public void loadConfigs() {
-		if (!new File(configPath).exists()) {
-			// FMLLog.log.info("Universal Coins: Loading default prices");
-			updateItems();
-			updateEnchantments();
-			updatePotions();
-			updateOreDictionary();
-			try {
-				loadDefaults();
-			} catch (IOException e) {
-				FMLLog.log.warn("Universal Coins: Failed to load default configs");
-				e.printStackTrace();
-			}
-			priceCoins();
-			priceCraftedItems();
-			priceSmeltedItems();
-			writePriceLists();
-		} else {
-			try {
-				loadPricelists();
-			} catch (IOException e) {
-				FMLLog.log.warn("Universal Coins: Failed to load config files");
-				e.printStackTrace();
-			}
-		}
-	}
+    public void updatePriceLists() {
+        variants.clear();
+        stock = null;
+        addRegistryPrices();
+        priceCoins();
+        priceCraftedItems();
+        priceSmeltedItems();
+        savePriceLists();
+    }
 
-	private void loadDefaults() throws IOException {
-		String[] configList = { "pricelists/minecraft.csv" };
-		InputStream priceResource;
-		// load those files into hashmap(ucPriceMap)
-		for (int i = 0; i < configList.length; i++) {
-			priceResource = UCItemPricer.class.getResourceAsStream(configList[i]);
-			if (priceResource == null) {
-				return;
-			}
-			String priceString = convertStreamToString(priceResource);
-			processDefaultConfigs(priceString);
-		}
-	}
+    public boolean savePriceLists() {
+        try {
+            files.save(prices);
+            return true;
+        } catch (IOException error) {
+            FMLLog.log.warn("Universal Coins could not save the price lists", error);
+            return false;
+        }
+    }
 
-	private String convertStreamToString(java.io.InputStream is) {
-		// Thanks to Pavel Repin on StackOverflow.
-		java.util.Scanner scanner = new java.util.Scanner(is);
-		java.util.Scanner s = scanner.useDelimiter("\\A");
-		String result = s.hasNext() ? s.next() : "";
-		scanner.close();
-		return result;
-	}
+    public boolean resetDefaults() {
+        try {
+            files.applyDefaults(prices);
+            stock = null;
+            return true;
+        } catch (IOException error) {
+            FMLLog.log.warn("Universal Coins could not load the bundled prices", error);
+            return false;
+        }
+    }
 
-	private void processDefaultConfigs(String priceString) {
-		StringTokenizer tokenizer = new StringTokenizer(priceString, "\n\r", false);
-		while (tokenizer.hasMoreElements()) {
-			String token = tokenizer.nextToken();
-			String[] tempData = token.split("=");
-			if (ucPriceMap.get(tempData[0]) != null && tempData.length == 2) {
-				ucPriceMap.put(tempData[0], Integer.valueOf(tempData[1]));
-			}
-		}
-	}
+    public int getItemPrice(ItemStack stack) {
+        if (stack.isEmpty() || stack.getItem().getRegistryName() == null) {
+            return -1;
+        }
+        long price = prices.getOrDefault(priceKey(stack), -1);
+        if (price == -1) {
+            price = oreEquivalentPrice(stack);
+        }
 
-	private void loadPricelists() throws IOException {
-		// search config file folder for files
-		File folder = new File(configPath);
-		File[] configList = folder.listFiles();
-		// load those files into hashmap(UCPriceMap)
-		for (int i = 0; i < configList.length; i++) {
-			if (configList[i].isFile()) {
-				// FMLLog.log.info("Universal Coins: Loading Pricelist: " + configList[i]);
-				BufferedReader br = new BufferedReader(new FileReader(configList[i]));
-				String tempString = "";
-				while ((tempString = br.readLine()) != null) {
-					if (tempString.startsWith("//") || tempString.startsWith("#")) {
-						continue; // we have a comment. skip it
-					}
-					String[] tempData = tempString.split("=");
-					if (tempData.length < 2) {
-						// something is wrong with this line
-						FMLLog.log.warn("Universal Coins: ERROR: line containing " + tempString + " in "
-								+ configList[i].getName() + " is invalid");
-						continue;
-					}
-					int itemPrice = -1;
-					try {
-						itemPrice = Integer.valueOf(tempData[1]);
-					} catch (NumberFormatException e) {
-						FMLLog.log.warn("Universal Coins: ERROR: line containing " + tempString + " in "
-								+ configList[i].getName() + " is invalid");
-					}
-					ucPriceMap.put(tempData[0], itemPrice);
-				}
-				br.close();
-			}
-		}
-	}
+        NBTTagCompound tag = stack.getTagCompound();
+        if (tag == null) {
+            return (int) price;
+        }
 
-	private boolean writePriceLists() {
-		// writing pricelists takes a while so we start a thread and let it work
-		// in the background.
-		try {
-			priceListWriter();
-		} catch (IOException e) {
-			FMLLog.log.warn("UniversalCoins: Failed to create config file");
-			e.printStackTrace();
-			return false;
-		}
-		return true;
-	}
+        String potion = getPotion(stack);
+        if (!potion.isEmpty()) {
+            int effectPrice = prices.getOrDefault(potion, -1);
+            if (effectPrice < 0) {
+                return -1;
+            }
+            price += effectPrice;
+        }
+        NBTTagList enchantments = tag.getTagList("StoredEnchantments", Constants.NBT.TAG_COMPOUND);
+        if (enchantments.hasNoTags()) {
+            enchantments = tag.getTagList("ench", Constants.NBT.TAG_COMPOUND);
+        }
+        for (int index = 0; index < enchantments.tagCount(); index++) {
+            NBTTagCompound entry = enchantments.getCompoundTagAt(index);
+            Enchantment enchantment = Enchantment.getEnchantmentByID(entry.getShort("id"));
+            if (enchantment == null || enchantment.getRegistryName() == null || entry.getShort("lvl") <= 0) {
+                return -1;
+            }
+            int enchantmentPrice = prices.getOrDefault(enchantment.getRegistryName() + "." + entry.getShort("lvl"), -1);
+            if (enchantmentPrice < 0) {
+                return -1;
+            }
+            price += enchantmentPrice;
+        }
+        return price >= -1 && price <= Integer.MAX_VALUE ? (int) price : -1;
+    }
 
-	private void priceListWriter() throws IOException {
-		// FMLLog.log.info("Starting priceListWriter");
-		long startTime = System.currentTimeMillis();
+    private int oreEquivalentPrice(ItemStack stack) {
+        int[] ids = OreDictionary.getOreIDs(stack);
+        if (ids.length == 0) {
+            return -1;
+        }
+        int price = -1;
+        for (ItemStack equivalent : OreDictionary.getOres(OreDictionary.getOreName(ids[0]))) {
+            int equivalentPrice = prices.getOrDefault(priceKey(equivalent), -1);
+            if (equivalentPrice >= 0) {
+                price = equivalentPrice;
+            }
+        }
+        return price;
+    }
 
-		Set<Entry<String, Integer>> set = ucPriceMap.entrySet();
-		List<Entry<String, Integer>> list = new ArrayList<Entry<String, Integer>>(set);
-		Collections.sort(list, new Comparator<Map.Entry<String, Integer>>() {
-			public int compare(Map.Entry<String, Integer> o1, Map.Entry<String, Integer> o2) {
-				return o2.getKey().compareTo(o1.getKey());
-			}
-		});
+    public boolean setItemPrice(ItemStack stack, int price) {
+        if (stack == null || stack.isEmpty() || price <= 0 || hasEnchantment(stack) || hasPotion(stack)) {
+            return false;
+        }
+        prices.put(priceKey(stack), price);
+        stock = null;
+        return true;
+    }
 
-		Path pathToFile = Paths.get(configPath + list.get(0).getKey().split("\\W", 2)[0]);
-		Files.createDirectories(pathToFile.getParent());
+    private static String priceKey(ItemStack stack) {
+        return stack.getItem().getRegistryName() + "." + priceMetadata(stack);
+    }
 
-		File csvFile = new File(configPath + list.get(0).getKey().split("\\W", 2)[0] + ".csv");
-		// FMLLog.log.info("csvFile: " + csvFile);
-		if (csvFile.exists()) {
-			csvFile.delete();
-			csvFile.createNewFile();
-		}
-		BufferedWriter out = new BufferedWriter(new FileWriter(csvFile));
-		String previousModName = list.get(0).getKey().split("\\W", 2)[0];
-		for (Entry<String, Integer> entry : list) {
-			String modName = entry.getKey().split("\\W", 2)[0];
-			// FMLLog.log.info("working on : " + entry.getKey());
-			if (!modName.matches(previousModName)) {
-				// FMLLog.log.info("New mod name");
-				previousModName = modName;
-				out.flush();
-				out.close();
-				// move to next file
-				csvFile = new File(configPath + entry.getKey().split("\\W", 2)[0] + ".csv");
-				if (csvFile.exists()) {
-					csvFile.delete();
-					csvFile.createNewFile();
-				}
-				out = new BufferedWriter(new FileWriter(csvFile));
-			}
-			int price = ucPriceMap.get(entry.getKey());
-			out.write(entry.getKey() + "=" + price);
-			out.newLine();
-		}
-		out.flush();
-		out.close();
-		long endTime = System.currentTimeMillis();
-		// FMLLog.log.info("File writes took " + (endTime - startTime) +
-		// "milliseconds");
-	}
+    private static int priceMetadata(ItemStack stack) {
+        int damage = stack.getItemDamage();
+        return stack.getItem().isDamageable() || damage == OreDictionary.WILDCARD_VALUE ? 0 : damage;
+    }
 
-	public int getItemPrice(ItemStack itemStack) {
-		// FMLLog.log.info("UC: in getItemPrice");
-		if (itemStack.isEmpty()) {
-			return -1;
-		}
-		if (itemStack.getItemDamage() == 32767) {
-			itemStack.setItemDamage(0);
-		}
-		int itemPrice = -1;
-		String itemName = null;
-		try {
-			int itemStackDamage = itemStack.getItemDamage();
-			if (itemStack.isItemStackDamageable()) {
-				// override for damaged items
-				itemStackDamage = 0;
-			}
-			if (itemStack.isItemStackDamageable()) {
-				itemName = itemStack.getItem().getRegistryName() + ".0";
-			} else {
-				itemName = itemStack.getItem().getRegistryName() + "." + itemStack.getItemDamage();
-			}
-		} catch (Exception e) {
-			FMLLog.log.warn("getItemPrice: Error item name for " + itemStack);
-			return -1;
-		}
-		if (ucPriceMap.get(itemName) != null) {
-			itemPrice = ucPriceMap.get(itemName);
-			// FMLLog.log.info("getItemPrice: " + itemName + " price = " + itemPrice);
-		}
-		// lookup item in oreDictionary if not priced
-		if (itemPrice == -1) {
-			int[] id = OreDictionary.getOreIDs(itemStack);
-			if (id.length > 0) {
-				NonNullList<ItemStack> oreStacks = OreDictionary.getOres(OreDictionary.getOreName(id[0]));
-				for (ItemStack oreStack : oreStacks) {
-					itemName = oreStack.getItem().getRegistryName().toString();
-					if (ucPriceMap.get(itemName + ".0") != null) {
-						itemPrice = ucPriceMap.get(itemName + ".0");
-					}
-				}
-			}
-		}
-		// check for enchantments/potions last so we can cancel if it's not
-		// priced
-		if (itemStack.hasTagCompound()) {
-			NBTTagCompound tagCompound = itemStack.getTagCompound();
-			String potionName = tagCompound.getString("Potion");
-			// FMLLog.log.info("getItemPrice: Item has potion: " + potionName);
-			// FMLLog.log.info("getItemPrice: Custom effects: " +
-			// tagCompound.hasKey("CustomPotionEffects"));
-			if (potionName != "" && !tagCompound.hasKey("CustomPotionEffects")) {
-				if (ucPriceMap.get(potionName) != null) {
-					int potionPrice = ucPriceMap.get(potionName);
-					if (potionPrice == -1) {
-						return -1;
-					}
-					itemPrice += potionPrice;
-				} else {
-					itemPrice = -1;
-				}
-			}
-			if (hasEnchantment(itemStack)) {
-				// FMLLog.log.info("getItemPrice: Item has enchantment");
-				ArrayList<String> enchantments = getEnchantmentList(itemStack);
-				for (String enchant : enchantments) {
-					ResourceLocation enchantRL = getEnchantmentByName(enchant);
-					// FMLLog.log.info("getItemPrice: Found enchantment: " + enchant);
-					if (enchantRL != null
-							&& ucPriceMap.get(enchantRL + enchant.substring(enchant.length() - 2)) != null) {
+    public boolean hasEnchantment(ItemStack stack) {
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag != null && (tag.hasKey("ench", Constants.NBT.TAG_LIST) || tag.hasKey("StoredEnchantments"));
+    }
 
-						int enchantPrice = ucPriceMap.get(enchantRL + enchant.substring(enchant.length() - 2));
-						if (enchantPrice == -1) {
-							return -1;
-						}
-						itemPrice += enchantPrice;
-					} else {
-						return -1;
-					}
+    public boolean hasPotion(ItemStack stack) {
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag != null && tag.hasKey("Potion") && !tag.hasKey("CustomPotionEffects");
+    }
 
-				}
-			}
-		}
-		return itemPrice;
-	}
+    public String getPotion(ItemStack stack) {
+        return hasPotion(stack) ? stack.getTagCompound().getString("Potion") : "";
+    }
 
-	public boolean setItemPrice(ItemStack itemStack, int price) {
-		if (itemStack == null || price <= 0 || hasEnchantment(itemStack) || hasPotion(itemStack)) {
-			// FMLLog.log.info("UC: Can't price this!");
-			return false;
-		}
-		int itemStackDamage = itemStack.getItemDamage();
-		if (itemStack.isItemStackDamageable()) {
-			// override for damaged items
-			itemStackDamage = 0;
-		}
-		String itemName = itemStack.getItem().getRegistryName() + "." + itemStackDamage;
-		// FMLLog.log.info("UC: setItemPrice: " + itemName + " " + price);
-		ucPriceMap.put(itemName, price);
-		return true;
-	}
+    private void addRegistryPrices() {
+        for (Item item : Item.REGISTRY) {
+            if (item == Items.AIR) {
+                continue;
+            }
+            for (int meta : variants.computeIfAbsent(item, UCItemPricer::discoverVariants)) {
+                ItemStack stack = new ItemStack(item, 1, meta);
+                prices.computeIfAbsent(priceKey(stack), key -> {
+                    int[] ids = OreDictionary.getOreIDs(stack);
+                    return ids.length == 0 ? -1 : prices.getOrDefault("oredictionary:" + OreDictionary.getOreName(ids[0]), -1);
+                });
+            }
+        }
+        for (String ore : OreDictionary.getOreNames()) {
+            int value = -1;
+            for (ItemStack stack : OreDictionary.getOres(ore)) {
+                int price = getItemPrice(stack);
+                if (price > 0) {
+                    value = price;
+                }
+            }
+            prices.put("oredictionary:" + ore, value);
+        }
+        for (PotionType potion : PotionType.REGISTRY) {
+            prices.putIfAbsent(potion.getRegistryName().toString(), -1);
+        }
+        for (Enchantment enchantment : Enchantment.REGISTRY) {
+            for (int level = 1; level <= enchantment.getMaxLevel(); level++) {
+                prices.putIfAbsent(enchantment.getRegistryName() + "." + level, -1);
+            }
+        }
+    }
 
-	public void updatePriceLists() {
-		// delete old configs
-		File folder = new File(configPath);
-		// cleanup
-		if (folder.exists()) {
-			File[] files = folder.listFiles();
-			if (null != files) {
-				for (int i = 0; i < files.length; i++) {
-					files[i].delete();
-				}
-			}
-		}
-		updateItems();
-		updateOreDictionary();
-		updatePotions();
-		updateEnchantments();
-		priceCoins();
-		priceCraftedItems();
-		priceSmeltedItems();
-		// write new configs
-		writePriceLists();
-	}
+    private void priceCoins() {
+        for (int tier = 0; tier < UniversalCoins.coinValues.length; tier++) {
+            ItemStack coin = CoinUtils.stack(tier, 1);
+            prices.put(priceKey(coin), UniversalCoins.coinValues[tier]);
+        }
+    }
 
-	public void savePriceLists() {
-		// delete old configs
-		File folder = new File(configPath);
-		// cleanup
-		if (folder.exists()) {
-			File[] files = folder.listFiles();
-			if (null != files) {
-				for (int i = 0; i < files.length; i++) {
-					files[i].delete();
-				}
-			}
-		}
-		// write new configs
-		writePriceLists();
-	}
+    private void priceCraftedItems() {
+        boolean changed;
+        do {
+            changed = false;
+            for (IRecipe recipe : CraftingManager.REGISTRY) {
+                ItemStack output = recipe.getRecipeOutput();
+                if (output == null || output.isEmpty() || getItemPrice(output) != -1 || hasEnchantment(output) || hasPotion(output)) {
+                    continue;
+                }
+                long totalCost = 0;
+                for (Ingredient ingredient : recipe.getIngredients()) {
+                    if (ingredient == Ingredient.EMPTY) {
+                        continue;
+                    }
+                    int cost = ingredientCost(ingredient);
+                    if (cost <= 0) {
+                        totalCost = 0;
+                        break;
+                    }
+                    totalCost += cost;
+                }
+                long unitCost = totalCost / output.getCount();
+                if (unitCost > 0 && unitCost <= Integer.MAX_VALUE) {
+                    changed |= setItemPrice(output, (int) unitCost);
+                }
+            }
+        } while (changed);
+    }
 
-	public boolean resetDefaults() {
-		try {
-			loadDefaults();
-			return true;
-		} catch (IOException e) {
-			return false;
-		}
-	}
+    private int ingredientCost(Ingredient ingredient) {
+        for (ItemStack stack : ingredient.getMatchingStacks()) {
+            int price = getItemPrice(stack);
+            if (price > 0) {
+                return price;
+            }
+        }
+        return -1;
+    }
 
-	public ItemStack getRandomPricedStack() {
-		List keys = new ArrayList(ucPriceMap.keySet());
-		ItemStack stack = null;
-		while (stack == null) {
-			String keyName = keys.get(random.nextInt(keys.size())).toString();
-			int price = 0;
-			if (ucPriceMap.get(keyName) != null) {
-				price = ucPriceMap.get(keyName);
-			}
-			if (price > 0) {
-				// TODO update potion handling
-				if (keyName.contains("potion") || keyName.contains("splash_potion")
-						|| keyName.contains("lingering_potion")) {
-					String[] splitKeyName = keyName.split("\\W", 2);
-					Item potionItem = Item.REGISTRY.getObject(new ResourceLocation(splitKeyName[0]));
-					if (potionItem != null) {
-						stack = new ItemStack(potionItem, 1);
-						PotionUtils.addPotionToItemStack(stack, PotionType.getPotionTypeForName(splitKeyName[1]));
-					}
-				}
-				// oredictionary entries do not include damage value
-				// we need to check for this
-				if (!Character.isDigit(keyName.charAt(keyName.length() - 1))) {
-					List<ItemStack> test = OreDictionary.getOres(keyName);
-					int itemValue = -1;
-					for (int j = 0; j < test.size(); j++) {
-						ItemStack oreDictionaryStack = (ItemStack) test.get(j);
-						int subItemValue = getItemPrice(oreDictionaryStack);
-						if (subItemValue > 0) {
-							itemValue = subItemValue;
-							return oreDictionaryStack;
-						}
-					}
-				} else {
-					// split string into item name and damage
-					String itemName = keyName.substring(0, keyName.length() - 2);
-					int itemDamage = Integer.valueOf(keyName.substring(keyName.length() - 1));
-					Item item = (Item) Item.REGISTRY.getObject(new ResourceLocation(itemName));
-					if (item != null) {
-						stack = new ItemStack(item, 1, itemDamage);
-					}
-				}
-			}
-		}
-		return stack;
-	}
+    private void priceSmeltedItems() {
+        FurnaceRecipes.instance().getSmeltingList().forEach((input, output) -> {
+            int inputPrice = prices.getOrDefault(priceKey(input), -1);
+            String outputKey = priceKey(output);
+            if (inputPrice >= 0 && inputPrice <= Integer.MAX_VALUE - 2 && prices.getOrDefault(outputKey, -1) == -1) {
+                prices.put(outputKey, inputPrice + 2);
+            }
+        });
+    }
 
-	private void priceCraftedItems() {
-		// FMLLog.log.info("in autoPriceCraftedItems");
-		Set<ResourceLocation> recipeResourceLocations = CraftingManager.REGISTRY.getKeys();
-		boolean priceUpdate = false;
+    private static Set<Integer> discoverVariants(Item item) {
+        if (!item.getHasSubtypes()) {
+            return Collections.singleton(0);
+        }
+        NonNullList<ItemStack> subItems = NonNullList.create();
+        try {
+            item.getSubItems(CreativeTabs.SEARCH, subItems);
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Some optional mods only enumerate their creative stacks on the client.
+        }
+        Set<Integer> valid = new HashSet<>();
+        for (ItemStack stack : subItems) {
+            int meta = stack.getItemDamage();
+            if (stack.getItem() == item && meta >= 0 && meta < OreDictionary.WILDCARD_VALUE) {
+                valid.add(meta);
+            }
+        }
+        return valid.isEmpty() ? Collections.singleton(0) : valid;
+    }
 
-		// we rerun multiple times if needed since recipe components might be
-		// priced in previous runs
-		int loopCount = 0;
-		do {
-			loopCount++;
-			// FMLLog.log.info("priceUpdate loop: " + loopCount);
-			priceUpdate = false;
-			for (ResourceLocation rloc : recipeResourceLocations) {
-				IRecipe irecipe = CraftingManager.getRecipe(rloc);
-				int itemCost = 0;
-				boolean validRecipe = true;
-				ItemStack output = irecipe.getRecipeOutput();
-				// FMLLog.log.info("Recipe output: " + output.getDisplayName() + "." +
-				// output.getItemDamage());
-				// FMLLog.log.info("Recipe output price: " + getItemPrice(output));
-				if (output == null || output.getItem() == Items.AIR || hasEnchantment(output) || hasPotion(output)) {
-					continue;
-				}
-				if (getItemPrice(output) != -1) {
-					// FMLLog.log.info("recipe output price already set.");
-					continue;
-				}
-				// FMLLog.log.info("Starting pricing for " + output.getDisplayName() + "." +
-				// output.getItemDamage() + " " + output);
-				NonNullList<Ingredient> recipeItems = irecipe.getIngredients();
-				for (int i = 0; i < recipeItems.size(); i++) {
-					ItemStack stack = null;
-					// FMLLog.log.info("Ingredient: " + recipeItems.get(i));
-					if (recipeItems.get(i) instanceof OreIngredient) {
-						OreIngredient test = (OreIngredient) recipeItems.get(i);
-						if (test.getMatchingStacks().length > 0)
-							stack = test.getMatchingStacks()[0];
-						// TODO iterate and check for priced items
-					} else {
-						if (recipeItems.get(i).getMatchingStacks().length > 0) {
-							stack = recipeItems.get(i).getMatchingStacks()[0];
-							// TODO do we need to iterate here?
-						}
-					}
-					if (stack == null)
-						continue;
+    boolean isValidNpcStock(ItemStack stack) {
+        return !stack.isEmpty() && variants.computeIfAbsent(stack.getItem(), UCItemPricer::discoverVariants)
+                .contains(stack.getItemDamage());
+    }
 
-					// FMLLog.log.info("price: " + getItemPrice(stack));
-					if (getItemPrice(stack) > 0) {
-						itemCost += getItemPrice(stack);
-					} else {
-						validRecipe = false;
-						// FMLLog.log.info("can't price " + output.getDisplayName() + "." +
-						// output.getItemDamage());
-						break;
-					}
-				}
-				if (validRecipe && itemCost / output.getCount() > 0) {
-					priceUpdate = true;
-					if (output.getCount() > 1) {
-						itemCost = itemCost / output.getCount();
-					}
-					try {
-						// FMLLog.log.info("Setting price of " + output.getDisplayName() + "." +
-						// output.getItemDamage() + " " + output + " to " + itemCost);
-						setItemPrice(output, itemCost);
-					} catch (Exception e) {
-						FMLLog.log.warn(
-								"Universal Coins Autopricer: Failed to set item price: " + output.getUnlocalizedName());
-					}
-				}
-			}
-		} while (priceUpdate == true);
-	}
+    public VendorOffer pickVendorOffer(Random random, Predicate<ItemStack> excluded) {
+        if (stock == null) {
+            stock = buildVendorStock();
+        }
+        if (stock.isEmpty()) {
+            return null;
+        }
+        int min = UniversalCoins.shopMinPrice;
+        int max = UniversalCoins.shopMaxPrice;
+        int multiplier = max > min ? min + random.nextInt(max - min) : min;
+        for (int attempt = 0; attempt < 8; attempt++) {
+            VendorOffer candidate = stock.get(random.nextInt(stock.size()));
+            int price = candidate.adjustedPrice(multiplier);
+            if (price > 0 && !excluded.test(candidate.stack)) {
+                return new VendorOffer(candidate.stack.copy(), price);
+            }
+        }
+        VendorOffer chosen = null;
+        int matches = 0;
+        for (VendorOffer candidate : stock) {
+            int price = candidate.adjustedPrice(multiplier);
+            if (price > 0 && !excluded.test(candidate.stack) && random.nextInt(++matches) == 0) {
+                chosen = candidate;
+            }
+        }
+        return chosen == null ? null : new VendorOffer(chosen.stack.copy(), chosen.adjustedPrice(multiplier));
+    }
 
-	private void priceCoins() {
-		Item[] coins = new Item[] { UniversalCoins.Items.iron_coin, UniversalCoins.Items.gold_coin,
-				UniversalCoins.Items.emerald_coin, UniversalCoins.Items.diamond_coin,
-				UniversalCoins.Items.obsidian_coin };
-		for (int i = 0; i < coins.length; i++) {
-			int itemPrice = UniversalCoins.coinValues[i];
-			ucPriceMap.put(coins[i].getRegistryName() + ".0", itemPrice);
-		}
-	}
+    private List<VendorOffer> buildVendorStock() {
+        List<VendorOffer> candidates = new ArrayList<>();
+        prices.forEach((key, price) -> {
+            if (price <= 0) {
+                return;
+            }
+            ItemStack stack = stackFromKey(key);
+            if (isValidNpcStock(stack)) {
+                candidates.add(new VendorOffer(stack, price));
+            }
+        });
+        return candidates;
+    }
 
-	private void priceSmeltedItems() {
-		// FMLLog.log.info("In priceSmeltedItems");
-		Map<ItemStack, ItemStack> recipes = (Map<ItemStack, ItemStack>) FurnaceRecipes.instance().getSmeltingList();
-		for (Entry<ItemStack, ItemStack> recipe : recipes.entrySet()) {
-			ItemStack input = recipe.getKey();
-			ItemStack output = recipe.getValue();
-			String inputName = "";
-			String outputName = "";
-			try {
-				inputName = input.getItem().getRegistryName().toString();
-				outputName = output.getItem().getRegistryName().toString();
-			} catch (Exception e) {
-				continue;
-			}
-			if (input.getItemDamage() == 32767) {
-				input.setItemDamage(0);
-			}
-			if (ucPriceMap.get(inputName + "." + input.getItemDamage()) != null
-					&& ucPriceMap.get(outputName + "." + output.getItemDamage()) != null) {
-				int inputValue = ucPriceMap.get(inputName + "." + input.getItemDamage());
-				int outputValue = ucPriceMap.get(outputName + "." + output.getItemDamage());
-				if (inputValue != -1 && outputValue == -1) {
+    private static ItemStack stackFromKey(String key) {
+        int colon = key.indexOf(':');
+        int separator = key.lastIndexOf('.');
+        if (colon < 1 || separator <= colon + 1 || key.startsWith("oredictionary:")) {
+            return ItemStack.EMPTY;
+        }
+        try {
+            int meta = Integer.parseInt(key.substring(separator + 1));
+            if (meta >= 0 && meta < OreDictionary.WILDCARD_VALUE) {
+                ResourceLocation id = new ResourceLocation(key.substring(0, separator));
+                Item item = Item.REGISTRY.getObject(id);
+                if (item != null && item != Items.AIR && id.equals(item.getRegistryName())) {
+                    return new ItemStack(item, 1, meta);
+                }
+            }
+        } catch (IllegalArgumentException malformed) {
+            // Only registry item IDs followed by a numeric metadata value describe stock.
+        }
+        return ItemStack.EMPTY;
+    }
 
-					ucPriceMap.put(outputName + "." + output.getItemDamage(), inputValue + 2);
-				}
-			}
-		}
-	}
+    public static final class VendorOffer {
+        public final ItemStack stack;
+        public final int price;
 
-	private void updateItems() {
-		// FMLLog.log.info("Starting updateItems()");
-		for (Item item : Item.REGISTRY) {
-			if (item == null) {
-				continue;
-			}
-			// FMLLog.log.info("Processing: " + item.getUnlocalizedName());
-			if (item.getHasSubtypes()) {
-				// FMLLog.log.info(item.getUnlocalizedName() + " has subtypes");
-				String baseName = new ItemStack(item, 1).getDisplayName();
-				for (int i = 1; i < Integer.MAX_VALUE; i++) {
-					try {
-						ItemStack previousStack = new ItemStack(item, 1, i - 1);
-						ItemStack stack = new ItemStack(item, 1, i);
-						if (stack != null) {
-							// FMLLog.log.info("Checking " + stack.getUnlocalizedName());
-							String previousName = previousStack.getDisplayName();
-							String currentName = stack.getDisplayName();
-							if (currentName.contentEquals(baseName) || currentName.contentEquals(previousName)
-									|| currentName.contains("" + i)) {
-								break;
-							}
-							addItemToPriceMap(stack);
-							// FMLLog.log.info("Adding subtype: " + stack.getUnlocalizedName());
-						}
-					} catch (Exception e) {
-						break;
-					}
-				}
-			}
+        private VendorOffer(ItemStack stack, int price) {
+            this.stack = stack;
+            this.price = price;
+        }
 
-			ItemStack stack = new ItemStack(item, 1);
-
-			Block testBlock = Block.getBlockFromItem(item);
-			addItemToPriceMap(stack);
-		}
-	}
-
-	private void updateOreDictionary() {
-		// parse oredictionary
-		// FMLLog.log.info("in updateOreDictionary");
-
-		for (String ore : OreDictionary.getOreNames()) {
-			// FMLLog.log.info("checking oredictionary:" + ore);
-			if (!ucPriceMap.containsKey(ore)) {
-				// check ore to see if any of the types has a price, use it
-				// if true
-				List<ItemStack> test = OreDictionary.getOres(ore);
-				int itemValue = -1;
-				for (int j = 0; j < test.size(); j++) {
-					// FMLLog.log.info("ore item:" + test.get(j).getItem().getRegistryName());
-					ItemStack itemStack = ((ItemStack) test.get(j));
-					if (itemStack.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
-						itemStack.setItemDamage(0);
-					}
-					int subItemValue = getItemPrice(itemStack);
-					// FMLLog.log.info("sub item price:" + subItemValue);
-					if (subItemValue > 0) {
-						itemValue = subItemValue;
-					}
-				}
-				// FMLLog.log.info("Setting price: " + ore + " " + itemValue);
-				ucPriceMap.put("oredictionary:" + ore, itemValue);
-			}
-		}
-	}
-
-	private void updatePotions() {
-		for (PotionType potiontype : PotionType.REGISTRY) {
-			String potionName = potiontype.getRegistryName().toString();
-			if (!ucPriceMap.containsKey(potionName)) {
-				// FMLLog.log.info("Setting price: " + potionName + "." + -1);
-				ucPriceMap.put(potionName, -1);
-			}
-		}
-	}
-
-	private void updateEnchantments() {
-		for (ResourceLocation enchantment : Enchantment.REGISTRY.getKeys()) {
-			int maxLevel = Enchantment.getEnchantmentByLocation(enchantment.toString()).getMaxLevel();
-			for (int i = 1; i <= maxLevel; i++) {
-				String fullEnchantName = enchantment.toString() + "." + i;
-
-				if (!ucPriceMap.containsKey(fullEnchantName)) {
-					// FMLLog.log.info("Setting price: " + fullEnchantName + "." + -1);
-					ucPriceMap.put(fullEnchantName, -1);
-				}
-			}
-		}
-	}
-
-	private ResourceLocation getEnchantmentByName(String name) {
-		Map<String, ResourceLocation> enchantMap = new HashMap<String, ResourceLocation>(0);
-
-		for (ResourceLocation enchantment : Enchantment.REGISTRY.getKeys()) {
-			enchantMap.put(Enchantment.getEnchantmentByLocation(enchantment.toString()).getName(), enchantment);
-		}
-
-		return enchantMap.get(name.substring(0, name.length() - 2));
-	}
-
-	private void addItemToPriceMap(ItemStack stack) {
-		if (!ucPriceMap.containsKey(stack.getItem().getRegistryName() + "." + stack.getItemDamage())) {
-			// check ore dictionary and see if we can price this item
-			int itemPrice = -1;
-			int[] id = null;
-			try {
-				id = OreDictionary.getOreIDs(stack);
-			} catch (Exception e) {
-				// fail quietly
-			}
-			if (id != null && id.length > 0) {
-				String oreItemName = OreDictionary.getOreName(id[0]);
-				if (ucPriceMap.get("oredictionary:" + oreItemName) != null) {
-					itemPrice = ucPriceMap.get("oredictionary:" + oreItemName);
-				}
-			}
-			// FMLLog.log.info("Setting price: " + stack.getItem().getRegistryName() + "." +
-			// stack.getItemDamage() + " " + itemPrice);
-			ucPriceMap.put(stack.getItem().getRegistryName() + "." + stack.getItemDamage(), itemPrice);
-		}
-	}
-
-	private ArrayList<String> getEnchantmentList(ItemStack stack) {
-		ArrayList<String> enchantments = new ArrayList<String>();
-		NBTTagCompound tagCompound = stack.getTagCompound();
-		// Books
-		NBTTagList enchList = tagCompound.getTagList("StoredEnchantments", Constants.NBT.TAG_COMPOUND);
-		// Tools + Weapons
-		if (enchList.hasNoTags()) {
-			enchList = stack.getTagCompound().getTagList("ench", Constants.NBT.TAG_COMPOUND);
-		}
-		if (enchList != null) {
-			for (int i = 0; i < enchList.tagCount(); i++) {
-				NBTTagCompound enchant = ((NBTTagList) enchList).getCompoundTagAt(i);
-				short enchId = enchant.getShort("id");
-				short lvl = enchant.getShort("lvl");
-				enchantments.add(Enchantment.getEnchantmentByID(enchId).getName() + "." + lvl);
-			}
-		}
-		return enchantments;
-	}
-
-	public boolean hasEnchantment(ItemStack stack) {
-		if (stack.hasTagCompound()) {
-			NBTTagCompound tagCompound = stack.getTagCompound();
-			return tagCompound.hasKey("ench", 9) || tagCompound.hasKey("StoredEnchantments");
-		}
-		return false;
-	}
-
-	public boolean hasPotion(ItemStack stack) {
-		if (stack.hasTagCompound()) {
-			NBTTagCompound tagCompound = stack.getTagCompound();
-			if (!tagCompound.hasKey("CustomPotionEffects")) {
-				return tagCompound.hasKey("Potion");
-			}
-		}
-		return false;
-	}
-
-	public String getPotion(ItemStack stack) {
-		if (stack.hasTagCompound()) {
-			NBTTagCompound tagCompound = stack.getTagCompound();
-			String potion = tagCompound.getString("Potion");
-			if (!tagCompound.hasKey("CustomPotionEffects") && !potion.contentEquals("")) {
-				return potion;
-			}
-		}
-		return "";
-	}
-	static Map<String, Integer> rotationPrices() {
-		return ucPriceMap;
-	}
+        private int adjustedPrice(int percentage) {
+            long adjusted = (long) price * percentage / 100;
+            return adjusted > 0 && adjusted < Integer.MAX_VALUE ? (int) adjusted : -1;
+        }
+    }
 }

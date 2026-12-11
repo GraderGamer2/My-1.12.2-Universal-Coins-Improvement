@@ -1,12 +1,10 @@
 package universalcoins.tileentity;
 
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraftforge.fml.common.FMLLog;
 import universalcoins.UniversalCoins;
 import universalcoins.net.UCButtonMessage;
 
@@ -19,20 +17,19 @@ public class TileProtected extends TileEntity {
 	@Override
 	public void readFromNBT(NBTTagCompound tagCompound) {
 		super.readFromNBT(tagCompound);
-		try {
-			inUse = tagCompound.getBoolean("InUse");
-		} catch (Throwable ex2) {
-			inUse = false;
-		}
-		try {
-			playerName = tagCompound.getString("playerName");
-		} catch (Throwable ex2) {
-			playerName = "none";
-		}
-		try {
-			blockOwner = tagCompound.getString("blockOwner");
-		} catch (Throwable ex2) {
+		inUse = tagCompound.getBoolean("InUse");
+		playerName = tagCompound.getString("playerName");
+		blockOwner = tagCompound.getString("blockOwner");
+		if (blockOwner.isEmpty()) {
 			blockOwner = "none";
+		}
+	}
+
+	@Override
+	public void onLoad() {
+		super.onLoad();
+		if (!world.isRemote) {
+			inUse = false;
 		}
 	}
 
