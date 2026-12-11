@@ -3,7 +3,7 @@
   "conditions": [
     { "type": "forge:mod_loaded", "modid": "libvulpes" }
   ],
-  "pattern": ["IRI", "GCG", " U "],
+  "pattern": ["IRI", "GCG", "IUI"],
   "key": {
     "I": { "item": "minecraft:iron_ingot" },
     "R": { "item": "minecraft:repeater" },

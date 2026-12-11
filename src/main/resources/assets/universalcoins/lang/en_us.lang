@@ -46,6 +46,7 @@ chat.warning.private=Block is private. Owner access only.
 # Card Messages
 #####
 item.card.balance=Account balance:
+item.card.hover_balance=%s coins
 item.card.warning=Card not activated. Right click to activate.
 item.card.deposit=Deposited
 
@@ -320,8 +321,9 @@ research.banner.modded.short=Modded Research
 research.banner.modded.name=Miscellaneous Modded Research
 research.banner.modded.desc=Items and blocks from installed mods, plus rare gear with high-level enchantments and normal durability.
 research.banner.builder.short=Builder Packs
-research.banner.builder.name=Builder's Supply Packs
-research.banner.builder.desc=Bundles for building, including masonry, glass, timber and rare lighting and facade materials.
+research.banner.relics.short=Relic Caches
+research.banner.relics.name=Relic Cache Research
+research.banner.relics.desc=Enchanted tools and traversal gear, plus optional Magic Doorknobs, backpack upgrades and a rocket jetpack kit.
 research.banner.expedition.short=Expedition Packs
 research.banner.expedition.name=Expedition Supply Packs
 research.banner.expedition.desc=Food, ammunition and supplies for caving and travel, with End and emergency packs at the top rank.

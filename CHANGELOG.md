@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.2-0.10.1
+
+- Put iron ingots in both bottom corners of the Research Terminal recipe, for four iron ingots total.
+- Replaced Builder's Supply Packs with Relic Caches at 2,000 coins per pull. Relics include enchanted tools and armor, Skyglass Wings, and optional modded gear.
+- Migrated older research configs automatically and carried Builder pity into Relic Caches.
+- Added the live bank balance to linked UC Card and Ender Card tooltips.
+- Declared the Minecraft 1.12.2 resource format so English item and menu labels load.
+
 ## 1.12.2-0.10.0
 
 - Added a craftable Research Terminal with a futuristic scanner, idea bulb, and a keyboard on the placement face.

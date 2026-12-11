@@ -203,8 +203,8 @@ public final class ResearchMenu extends Container {
 
     private void send(int sequence, Notice notice, Page page, long coins, long balance, boolean hasCard) {
         ResearchConfig config = ResearchConfig.active();
-        BannerInfo[] banners = new BannerInfo[ResearchBanner.ALL.length];
-        for (ResearchBanner banner : ResearchBanner.ALL) {
+        BannerInfo[] banners = new BannerInfo[ResearchBanner.PLAYABLE.length];
+        for (ResearchBanner banner : ResearchBanner.PLAYABLE) {
             Pool pool = config.pool(banner);
             banners[banner.ordinal()] = new BannerInfo(pool, data.progress(banner, pool.odds));
         }

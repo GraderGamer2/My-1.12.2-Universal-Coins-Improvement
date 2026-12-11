@@ -17,7 +17,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.translation.I18n;
 import net.minecraft.world.World;
-import net.minecraftforge.fml.common.FMLLog;
 import universalcoins.UniversalCoins;
 import universalcoins.util.UniversalAccounts;
 
@@ -31,11 +30,12 @@ public class ItemUCCard extends Item {
 
 	@Override
 	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		if (stack.getTagCompound() != null) {
-			tooltip.add(stack.getTagCompound().getString("Name"));
-			tooltip.add(stack.getTagCompound().getString("Account"));
-		} else {
+		NBTTagCompound tag = stack.getTagCompound();
+		if (tag == null) {
 			tooltip.add(I18n.translateToLocal("item.card.warning"));
+		} else if (worldIn == null || !worldIn.isRemote || !CardBalanceTooltip.append(tag.getString("Account"), tooltip)) {
+			tooltip.add(tag.getString("Name"));
+			tooltip.add(tag.getString("Account"));
 		}
 	}
 

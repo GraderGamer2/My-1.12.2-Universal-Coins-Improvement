@@ -1,14 +1,21 @@
 package universalcoins.research;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.nbt.NBTTagCompound;
 import org.junit.Test;
 import universalcoins.research.ResearchNetwork.Action;
 import universalcoins.research.ResearchNetwork.Request;
 import universalcoins.research.ResearchOdds.Rank;
+import universalcoins.research.ResearchPlayerData.Award;
 import universalcoins.research.ResearchPlayerData.Progress;
 
 public class ResearchRulesTest {
@@ -52,6 +59,33 @@ public class ResearchRulesTest {
     @Test(expected = IllegalArgumentException.class)
     public void invalidRateCannotCreateABanner() {
         new ResearchOdds(9_000, 1_000, 60, 10);
+    }
+
+    @Test
+    public void upgradeAddsRelicDefaultsAndKeepsCustomBannerSettings() throws Exception {
+        JsonObject config = new JsonParser().parse("{\"banners\":{\"builder\":{\"coins\":3100},"
+                + "\"weapons\":{\"coins\":1234}}}").getAsJsonObject();
+        assertTrue(ResearchConfig.addRelicsToLegacyConfig(config));
+        JsonObject banners = config.getAsJsonObject("banners");
+        JsonObject relics = banners.getAsJsonObject(ResearchBanner.RELICS.id);
+        assertEquals(2000, relics.get("coins").getAsInt());
+        assertEquals(1234, banners.getAsJsonObject("weapons").get("coins").getAsInt());
+        assertEquals(3100, banners.getAsJsonObject("builder").get("coins").getAsInt());
+        relics.addProperty("coins", 1800);
+        assertFalse(ResearchConfig.addRelicsToLegacyConfig(config));
+        assertEquals(1800, banners.getAsJsonObject("relics").get("coins").getAsInt());
+    }
+
+    @Test
+    public void oldBuilderAwardsKeepTheirLabelAndPityCarriesToRelics() {
+        NBTTagCompound history = new NBTTagCompound();
+        history.setString("banner", "builder");
+        history.setString("rank", "A");
+        history.setInteger("cost", 2250);
+        Award award = Award.fromNBT(history);
+        assertEquals(ResearchBanner.LEGACY_BUILDER, award.banner);
+        assertEquals(2250, award.cost);
+        assertEquals("builder", ResearchBanner.RELICS.progressKey());
     }
 
     @Test

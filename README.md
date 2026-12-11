@@ -4,13 +4,13 @@ This fork adds a Research Terminal to Universal Coins. Use the terminal to spend
 
 ## Research Terminal
 
-Use a crafting table. Put two iron ingots around a repeater in the top row, two glass panes around one Universal Coins coin in the middle, and one Advanced Rocketry copper ingot in the center of the bottom row. The copper comes from LibVulpes. Any of the five coin denominations works. The keyboard face points toward the player who places the terminal.
+Use a crafting table. Put two iron ingots around a repeater in the top row, two glass panes around one Universal Coins coin in the middle, and two iron ingots around one Advanced Rocketry copper ingot in the bottom row. The copper comes from LibVulpes. Any of the five coin denominations works. The keyboard face points toward the player who places the terminal.
 
 | Top left | Top center | Top right |
 | --- | --- | --- |
 | Iron ingot | Repeater | Iron ingot |
 | Glass pane | Any Universal Coins coin | Glass pane |
-| | LibVulpes copper ingot | |
+| Iron ingot | LibVulpes copper ingot | Iron ingot |
 
 Right-click the block and choose a banner. Use the rank buttons or mouse wheel to browse the pool. The history shows the latest individual pulls. Hover over a reward to see its contents, quantities, and enchantments.
 
@@ -20,7 +20,7 @@ Right-click the block and choose a banner. Use the rank buttons or mouse wheel t
 | Ability Totems | 5,000 | Real Everlasting Abilities totems from the installed ability registry |
 | Advanced Rocketry | 4,000 | Tanks, wafers, solar gear, rocket motors, and guidance computers |
 | Miscellaneous Modded | 4,000 | Installed mod items and blocks, plus rare gear such as the Stellar Excavator |
-| Builder's Supply Packs | 2,250 | Stone, glass, timber, concrete, and lighting bundles |
+| Relic Caches | 2,000 | Enchanted tools, traversal gear, and optional Magic Doorknobs, backpack upgrades, and jetpack parts |
 | Expedition Supply Packs | 2,750 | Food, torches, ammunition, and rare traversal or survival items |
 
 Normal Weapons & Tools uses 5% S, 15% A, and 80% B. The other banners use 0.50% S, 13.95% A, and 85.55% B. An S is guaranteed by the 60th pull on each banner. An A or better is guaranteed by the 10th pull. The counters track each player and banner independently, including the individual rolls in a ten-pull. These base rates are inspired by [Punishing Gray Raven's research rates](https://gacha-data.com/punishing-gray-raven/research_odds/).
@@ -29,7 +29,7 @@ Normal Weapons & Tools uses 5% S, 15% A, and 80% B. The other banners use 0.50% 
 
 The first server start creates `config/universalcoins-research.json`. Edit it and restart the server to change prices, rates, guarantees, or the default reward tables. Ability Totems and Advanced Rocketry Research require their respective mods. The crafting recipe requires LibVulpes copper. The original Universal Coins features and the other banners load without those mods.
 
-Use the payment toggle after inserting a card. Coin payments use the main inventory and return physical change. If the entire purchase and its change cannot fit, the terminal leaves your funds and pity alone. An inserted card is returned on close if there is space. Otherwise it stays in your personal terminal slot and is available at any terminal.
+Hover over a linked Universal Coins card or Ender Card to see your bank balance. Use the payment toggle after inserting a card. Coin payments use the main inventory and return physical change there. Crafting the terminal consumes the one coin placed in its recipe. If the entire purchase and its change cannot fit, the terminal leaves your funds and pity alone. An inserted card is returned on close if there is space. Otherwise it stays in your personal terminal slot and is available at any terminal.
 
 See the [development handoff](docs/DEVELOPMENT-HANDOFF.md) for the config format, on-disk behavior, and tests.
 

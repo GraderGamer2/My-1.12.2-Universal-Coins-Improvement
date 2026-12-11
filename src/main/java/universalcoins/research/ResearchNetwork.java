@@ -75,9 +75,9 @@ public final class ResearchNetwork {
             value = bytes.readUnsignedByte();
             page = bytes.readInt();
             useCard = bytes.readBoolean();
-            if (kind < Action.ALL.length && selected < ResearchBanner.ALL.length) {
+            if (kind < Action.ALL.length && selected < ResearchBanner.PLAYABLE.length) {
                 action = Action.ALL[kind];
-                banner = ResearchBanner.ALL[selected];
+                banner = ResearchBanner.PLAYABLE[selected];
             }
         }
 
@@ -152,7 +152,7 @@ public final class ResearchNetwork {
             long coins = bytes.readLong();
             long card = bytes.readLong();
             boolean hasCard = bytes.readBoolean();
-            BannerInfo[] banners = new BannerInfo[ResearchBanner.ALL.length];
+            BannerInfo[] banners = new BannerInfo[ResearchBanner.PLAYABLE.length];
             for (int i = 0; i < banners.length; i++) {
                 int price = bytes.readInt();
                 ResearchOdds odds = new ResearchOdds(bytes.readUnsignedShort(), bytes.readUnsignedShort(),
@@ -189,7 +189,7 @@ public final class ResearchNetwork {
         }
 
         private static Row readRow(ByteBuf bytes) {
-            ResearchBanner banner = ResearchBanner.ALL[bytes.readUnsignedByte()];
+            ResearchBanner banner = ResearchBanner.HISTORY[bytes.readUnsignedByte()];
             Rank rank = Rank.ALL[bytes.readUnsignedByte()];
             int weight = bytes.readInt();
             int totalWeight = bytes.readInt();

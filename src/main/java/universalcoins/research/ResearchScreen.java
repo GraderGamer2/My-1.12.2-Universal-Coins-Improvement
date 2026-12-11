@@ -41,7 +41,7 @@ public final class ResearchScreen extends GuiContainer {
     private static final int CELL = 18;
     private static final int MAX_WAIT = 120;
 
-    private final GuiButton[] tabs = new GuiButton[ResearchBanner.ALL.length];
+    private final GuiButton[] tabs = new GuiButton[ResearchBanner.PLAYABLE.length];
     private final GuiButton[] ranks = new GuiButton[Rank.ALL.length];
     private final DateFormat date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.US);
     private GuiButton history;
@@ -73,7 +73,7 @@ public final class ResearchScreen extends GuiContainer {
         super.initGui();
         buttonList.clear();
         history = add(10, 230, 4, 61, 16, "research.history");
-        for (ResearchBanner banner : ResearchBanner.ALL) {
+        for (ResearchBanner banner : ResearchBanner.PLAYABLE) {
             int index = banner.ordinal();
             tabs[index] = add(index, 9 + index % 3 * 95, 23 + index / 3 * 19, 92, 17, banner.text("short"));
         }
@@ -155,7 +155,7 @@ public final class ResearchScreen extends GuiContainer {
     private void updateButtons() {
         boolean ready = view != null && !pending;
         boolean showPool = page == null || page.type == PageType.POOL;
-        for (ResearchBanner banner : ResearchBanner.ALL) {
+        for (ResearchBanner banner : ResearchBanner.PLAYABLE) {
             GuiButton button = tabs[banner.ordinal()];
             button.enabled = ready && (selected != banner || !showPool);
             button.displayString = (selected == banner ? TextFormatting.AQUA.toString() : "") + I18n.format(banner.text("short"));
@@ -191,7 +191,7 @@ public final class ResearchScreen extends GuiContainer {
     protected void actionPerformed(GuiButton button) {
         int id = button.id;
         if (id >= 0 && id < tabs.length) {
-            selected = ResearchBanner.ALL[id];
+            selected = ResearchBanner.PLAYABLE[id];
             rank = Rank.S;
             request(Action.POOL, rank.ordinal(), 0);
         } else if (id >= 20 && id < 20 + ranks.length) {

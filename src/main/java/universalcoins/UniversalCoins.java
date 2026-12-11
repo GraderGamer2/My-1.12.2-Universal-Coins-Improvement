@@ -71,6 +71,7 @@ import universalcoins.item.ItemUCCard;
 import universalcoins.item.ItemUCSign;
 import universalcoins.item.ItemVendorWrench;
 import universalcoins.net.ATMWithdrawalMessage;
+import universalcoins.net.CardBalanceMessage;
 import universalcoins.net.UCButtonMessage;
 import universalcoins.net.UCPackagerServerMessage;
 import universalcoins.net.UCSignServerMessage;
@@ -347,6 +348,7 @@ public class UniversalCoins {
 		snw.registerMessage(UCPackagerServerMessage.class, UCPackagerServerMessage.class, 4, Side.SERVER);
 		snw.registerMessage(ATMWithdrawalMessage.class, ATMWithdrawalMessage.class, 5, Side.SERVER);
 		ResearchNetwork.register(snw);
+		CardBalanceMessage.register(snw);
 	}
 
 	@EventHandler

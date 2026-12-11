@@ -101,25 +101,31 @@
         ]
       }
     },
-    "builder": {
-      "coins": 2250,
+    "relics": {
+      "coins": 2000,
       "sRate": 50,
       "aRate": 1395,
       "sPity": 60,
       "aPity": 10,
       "tiers": {
         "S": [
-          {"id": "luminous_facade", "items": [{"item": "minecraft:quartz_block", "meta": 2, "min": 48, "max": 64}, {"item": "minecraft:sea_lantern", "min": 24, "max": 32}, {"item": "minecraft:stained_glass", "meta": 3, "min": 32, "max": 64}]},
-          {"id": "bold_facade", "items": [{"item": "minecraft:concrete", "meta": 9, "min": 48, "max": 64}, {"item": "minecraft:concrete", "meta": 15, "min": 48, "max": 64}, {"item": "minecraft:glowstone", "min": 24, "max": 32}]}
+          {"id": "skyglass_wings", "items": [{"item": "minecraft:elytra", "name": "Skyglass Wings", "enchantments": {"minecraft:unbreaking": 6, "minecraft:mending": 1}}]},
+          {"id": "abyss_helm", "items": [{"item": "minecraft:diamond_helmet", "name": "Abyss Helm", "enchantments": {"minecraft:respiration": 8, "minecraft:aqua_affinity": 1, "minecraft:protection": 6, "minecraft:unbreaking": 4}}]},
+          {"id": "orbital_rig", "items": [{"item": "advancedrocketry:jetpack", "optional": true}, {"item": "advancedrocketry:spacechestplate", "optional": true}, {"item": "advancedrocketry:suitworkstation", "optional": true}]},
+          {"id": "diamond_passage", "items": [{"item": "magic_doorknob:magic_doorknob_diamond", "optional": true}]}
         ],
         "A": [
-          {"id": "nether_masonry", "items": [{"item": "minecraft:nether_brick", "min": 32, "max": 64}, {"item": "minecraft:quartz_block", "min": 16, "max": 32}, {"item": "minecraft:glowstone", "min": 8, "max": 16}]},
-          {"id": "terracotta", "items": [{"item": "minecraft:stained_hardened_clay", "meta": 9, "min": 32, "max": 64}, {"item": "minecraft:hardened_clay", "min": 16, "max": 32}, {"item": "minecraft:glass", "min": 16, "max": 32}]}
+          {"id": "ghoststep_boots", "items": [{"item": "minecraft:diamond_boots", "name": "Ghoststep Boots", "enchantments": {"minecraft:feather_falling": 7, "minecraft:depth_strider": 3, "minecraft:unbreaking": 4}}]},
+          {"id": "silkbound", "items": [{"item": "minecraft:diamond_pickaxe", "name": "Silkbound", "enchantments": {"minecraft:efficiency": 8, "minecraft:silk_touch": 1, "minecraft:unbreaking": 4}}]},
+          {"id": "pocket_workshop", "items": [{"item": "retro_sophisticated_backpacks:backpack_iron", "optional": true}, {"item": "retro_sophisticated_backpacks:crafting_upgrade", "optional": true}]},
+          {"id": "gold_passage", "items": [{"item": "magic_doorknob:magic_doorknob_gold", "optional": true}]}
         ],
         "B": [
-          {"id": "stonework", "items": [{"item": "minecraft:stonebrick", "min": 32, "max": 64}, {"item": "minecraft:glass", "min": 16, "max": 32}, {"item": "minecraft:cobblestone_wall", "min": 16, "max": 32}]},
-          {"id": "carpentry", "items": [{"item": "minecraft:log", "meta": 1, "min": 16, "max": 24}, {"item": "minecraft:planks", "meta": 1, "min": 32, "max": 64}, {"item": "minecraft:glass_pane", "min": 16, "max": 32}]},
-          {"id": "sandstone", "items": [{"item": "minecraft:sandstone", "min": 32, "max": 64}, {"item": "minecraft:sandstone", "meta": 2, "min": 16, "max": 32}, {"item": "minecraft:glass", "min": 16, "max": 32}]}
+          {"id": "veinkeeper", "items": [{"item": "minecraft:diamond_pickaxe", "name": "Veinkeeper", "enchantments": {"minecraft:fortune": 3, "minecraft:efficiency": 4, "minecraft:unbreaking": 3}}]},
+          {"id": "undertow", "items": [{"item": "minecraft:fishing_rod", "name": "Undertow", "enchantments": {"minecraft:luck_of_the_sea": 5, "minecraft:lure": 3, "minecraft:unbreaking": 4}}]},
+          {"id": "bulwark", "items": [{"item": "minecraft:shield", "name": "Bulwark", "enchantments": {"minecraft:mending": 1, "minecraft:unbreaking": 4}}]},
+          {"id": "iron_passage", "items": [{"item": "magic_doorknob:magic_doorknob_iron", "optional": true}]},
+          {"id": "collector_upgrade", "items": [{"item": "retro_sophisticated_backpacks:pickup_upgrade", "optional": true}]}
         ]
       }
     },

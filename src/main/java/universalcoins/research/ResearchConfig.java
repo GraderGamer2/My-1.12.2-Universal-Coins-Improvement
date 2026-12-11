@@ -2,10 +2,13 @@ package universalcoins.research;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -15,6 +18,9 @@ import java.util.Map;
 import java.util.Set;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.Item;
@@ -36,6 +42,7 @@ final class ResearchConfig {
     private static final int MAX_CONFIG_ENTRIES = 2048;
     private static final Logger LOGGER = LogManager.getLogger("Universal Coins Research");
     private static final String DEFAULTS = "/assets/universalcoins/research/defaults.json";
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
     private static ResearchConfig active;
 
     private final Map<ResearchBanner, Pool> pools = new EnumMap<>(ResearchBanner.class);
@@ -57,8 +64,14 @@ final class ResearchConfig {
             if (Files.size(path) > 1_048_576L) {
                 throw new IllegalArgumentException("Config exceeds 1 MiB");
             }
+            JsonObject document;
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-                active = new ResearchConfig(new Gson().fromJson(reader, ConfigFile.class));
+                document = new JsonParser().parse(reader).getAsJsonObject();
+            }
+            boolean upgraded = addRelicsToLegacyConfig(document);
+            active = new ResearchConfig(JSON.fromJson(document, ConfigFile.class));
+            if (upgraded) {
+                saveUpgradedConfig(path, document);
             }
         } catch (IOException | RuntimeException ex) {
             LOGGER.warn("Unable to load {}. Research is disabled.", path, ex);
@@ -70,9 +83,40 @@ final class ResearchConfig {
         active = null;
     }
 
+    static boolean addRelicsToLegacyConfig(JsonObject document) throws IOException {
+        JsonObject banners = document.getAsJsonObject("banners");
+        if (banners == null || !banners.has(ResearchBanner.LEGACY_BUILDER.id) || banners.has(ResearchBanner.RELICS.id)) {
+            return false;
+        }
+        try (Reader reader = new InputStreamReader(ResearchConfig.class.getResourceAsStream(DEFAULTS),
+                StandardCharsets.UTF_8)) {
+            JsonObject defaults = new JsonParser().parse(reader).getAsJsonObject().getAsJsonObject("banners");
+            banners.add(ResearchBanner.RELICS.id, defaults.get(ResearchBanner.RELICS.id));
+        }
+        return true;
+    }
+
+    private static void saveUpgradedConfig(Path path, JsonObject document) {
+        try {
+            Path temporary = Files.createTempFile(path.getParent(), "universalcoins-research-", ".tmp");
+            try {
+                Files.write(temporary, (JSON.toJson(document) + "\n").getBytes(StandardCharsets.UTF_8));
+                try {
+                    Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException ex) {
+                    Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (IOException ex) {
+            LOGGER.warn("Could not save the Relic Cache defaults to {}. Using them for this session.", path, ex);
+        }
+    }
+
     private ResearchConfig() {
         historyLimit = MAX_HISTORY;
-        for (ResearchBanner banner : ResearchBanner.ALL) {
+        for (ResearchBanner banner : ResearchBanner.PLAYABLE) {
             pools.put(banner, unavailable("invalid_config"));
         }
     }
@@ -85,7 +129,7 @@ final class ResearchConfig {
         ResearchCatalog catalog = new ResearchCatalog(file.excludedItems,
                 includesRegistry(file, ResearchBanner.WEAPONS),
                 includesRegistry(file, ResearchBanner.MODDED), includesRegistry(file, ResearchBanner.ABILITIES));
-        for (ResearchBanner banner : ResearchBanner.ALL) {
+        for (ResearchBanner banner : ResearchBanner.PLAYABLE) {
             try {
                 pools.put(banner, build(banner, file.banners.get(banner.id), catalog));
             } catch (RuntimeException | LinkageError ex) {
@@ -180,8 +224,8 @@ final class ResearchConfig {
             }
 
             if (spec.name != null || !spec.enchantments.isEmpty()) {
-                if (banner != ResearchBanner.MODDED || !stack.isItemStackDamageable()) {
-                    throw new IllegalArgumentException("Only durable gear in Modded Research can be enhanced");
+                if (!banner.allowsEnhancedGear() || !stack.isItemStackDamageable()) {
+                    throw new IllegalArgumentException("This banner or item does not support enhanced gear");
                 }
                 enhance(stack, spec);
             }

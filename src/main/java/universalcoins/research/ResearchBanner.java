@@ -5,10 +5,12 @@ enum ResearchBanner {
     ABILITIES("abilities"),
     ROCKETRY("rocketry"),
     MODDED("modded"),
-    BUILDER("builder"),
-    EXPEDITION("expedition");
+    RELICS("relics"),
+    EXPEDITION("expedition"),
+    LEGACY_BUILDER("builder");
 
-    static final ResearchBanner[] ALL = values();
+    static final ResearchBanner[] PLAYABLE = {WEAPONS, ABILITIES, ROCKETRY, MODDED, RELICS, EXPEDITION};
+    static final ResearchBanner[] HISTORY = values();
 
     final String id;
 
@@ -18,5 +20,13 @@ enum ResearchBanner {
 
     String text(String part) {
         return "research.banner." + id + "." + part;
+    }
+
+    String progressKey() {
+        return this == RELICS ? LEGACY_BUILDER.id : id;
+    }
+
+    boolean allowsEnhancedGear() {
+        return this == MODDED || this == RELICS;
     }
 }

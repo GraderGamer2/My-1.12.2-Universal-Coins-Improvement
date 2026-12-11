@@ -34,21 +34,21 @@ final class ResearchPlayerData {
     }
 
     Progress progress(ResearchBanner banner, ResearchOdds odds) {
-        NBTTagCompound pity = read().getCompoundTag(banner.id);
+        NBTTagCompound pity = read().getCompoundTag(banner.progressKey());
         return new Progress(clampPity(pity.getInteger("sinceS"), odds.sPity),
                 clampPity(pity.getInteger("sinceA"), odds.aPity));
     }
 
     long purchaseSeed(ResearchBanner banner, Random rng) {
-        NBTTagCompound tag = read().getCompoundTag(banner.id);
+        NBTTagCompound tag = read().getCompoundTag(banner.progressKey());
         return tag.hasKey("pendingSeed", NBT.TAG_LONG) ? tag.getLong("pendingSeed") : rng.nextLong();
     }
 
     void keepSeed(ResearchBanner banner, long seed) {
         NBTTagCompound data = writeable();
-        NBTTagCompound tag = data.getCompoundTag(banner.id);
+        NBTTagCompound tag = data.getCompoundTag(banner.progressKey());
         tag.setLong("pendingSeed", seed);
-        data.setTag(banner.id, tag);
+        data.setTag(banner.progressKey(), tag);
     }
 
     NBTTagList planHistory(List<Award> awards, int limit) {
@@ -68,7 +68,7 @@ final class ResearchPlayerData {
         NBTTagCompound pity = new NBTTagCompound();
         pity.setInteger("sinceS", progress.sinceS);
         pity.setInteger("sinceA", progress.sinceA);
-        data.setTag(banner.id, pity);
+        data.setTag(banner.progressKey(), pity);
         data.setTag("history", history);
     }
 
@@ -152,7 +152,7 @@ final class ResearchPlayerData {
             } catch (IllegalArgumentException invalid) {
                 return null;
             }
-            for (ResearchBanner banner : ResearchBanner.ALL) {
+            for (ResearchBanner banner : ResearchBanner.HISTORY) {
                 if (banner.id.equals(id)) {
                     return new Award(banner, rank, readStacks(tag), tag.getInteger("cost"), tag.getLong("time"));
                 }
