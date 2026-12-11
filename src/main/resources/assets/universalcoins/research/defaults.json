@@ -1,0 +1,149 @@
+{
+  "historyLimit": 100,
+  "excludedItems": [],
+  "banners": {
+    "weapons": {
+      "coins": 1500,
+      "sRate": 500,
+      "aRate": 1500,
+      "sPity": 60,
+      "aPity": 10,
+      "includeRegistry": true,
+      "tiers": {
+        "S": [
+          {"id": "diamond_sword", "items": [{"item": "minecraft:diamond_sword"}]},
+          {"id": "diamond_pickaxe", "items": [{"item": "minecraft:diamond_pickaxe"}]},
+          {"id": "diamond_axe", "items": [{"item": "minecraft:diamond_axe"}]},
+          {"id": "diamond_shovel", "items": [{"item": "minecraft:diamond_shovel"}]},
+          {"id": "diamond_hoe", "items": [{"item": "minecraft:diamond_hoe"}]}
+        ],
+        "A": [
+          {"id": "iron_sword", "items": [{"item": "minecraft:iron_sword"}]},
+          {"id": "iron_pickaxe", "items": [{"item": "minecraft:iron_pickaxe"}]},
+          {"id": "iron_axe", "items": [{"item": "minecraft:iron_axe"}]},
+          {"id": "iron_shovel", "items": [{"item": "minecraft:iron_shovel"}]},
+          {"id": "iron_hoe", "items": [{"item": "minecraft:iron_hoe"}]},
+          {"id": "bow", "items": [{"item": "minecraft:bow"}]}
+        ],
+        "B": [
+          {"id": "stone_sword", "items": [{"item": "minecraft:stone_sword"}]},
+          {"id": "stone_pickaxe", "items": [{"item": "minecraft:stone_pickaxe"}]},
+          {"id": "stone_axe", "items": [{"item": "minecraft:stone_axe"}]},
+          {"id": "stone_shovel", "items": [{"item": "minecraft:stone_shovel"}]},
+          {"id": "stone_hoe", "items": [{"item": "minecraft:stone_hoe"}]},
+          {"id": "golden_sword", "items": [{"item": "minecraft:golden_sword"}]},
+          {"id": "golden_pickaxe", "items": [{"item": "minecraft:golden_pickaxe"}]},
+          {"id": "golden_axe", "items": [{"item": "minecraft:golden_axe"}]},
+          {"id": "golden_shovel", "items": [{"item": "minecraft:golden_shovel"}]},
+          {"id": "shears", "items": [{"item": "minecraft:shears"}]},
+          {"id": "fishing_rod", "items": [{"item": "minecraft:fishing_rod"}]}
+        ]
+      }
+    },
+    "abilities": {
+      "coins": 5000,
+      "sRate": 50,
+      "aRate": 1395,
+      "sPity": 60,
+      "aPity": 10,
+      "includeRegistry": true
+    },
+    "rocketry": {
+      "coins": 4000,
+      "sRate": 50,
+      "aRate": 1395,
+      "sPity": 60,
+      "aPity": 10,
+      "tiers": {
+        "S": [
+          {"id": "bipropellantrocketmotor", "items": [{"item": "advancedrocketry:bipropellantrocketmotor", "optional": true}]},
+          {"id": "itemcircuitplate1", "items": [{"item": "advancedrocketry:itemcircuitplate", "meta": 1, "optional": true}]},
+          {"id": "guidancecomputer", "items": [{"item": "advancedrocketry:guidancecomputer", "optional": true}]}
+        ],
+        "A": [
+          {"id": "rocketmotor", "items": [{"item": "advancedrocketry:rocketmotor", "optional": true}]},
+          {"id": "solargenerator", "items": [{"item": "advancedrocketry:solargenerator", "optional": true}]},
+          {"id": "pressuretank2", "items": [{"item": "advancedrocketry:pressuretank", "meta": 2, "optional": true}]},
+          {"id": "spacehelmet", "items": [{"item": "advancedrocketry:spacehelmet", "optional": true}]}
+        ],
+        "B": [
+          {"id": "fueltank", "items": [{"item": "advancedrocketry:fueltank", "min": 2, "max": 4, "optional": true}]},
+          {"id": "wafer", "items": [{"item": "advancedrocketry:wafer", "min": 6, "max": 12, "optional": true}]},
+          {"id": "structuretower", "items": [{"item": "advancedrocketry:structuretower", "min": 4, "max": 10, "optional": true}]},
+          {"id": "solarpanel", "items": [{"item": "advancedrocketry:solarpanel", "max": 3, "optional": true}]},
+          {"id": "liquidtank", "items": [{"item": "advancedrocketry:liquidtank", "max": 2, "optional": true}]}
+        ]
+      }
+    },
+    "modded": {
+      "coins": 4000,
+      "sRate": 50,
+      "aRate": 1395,
+      "sPity": 60,
+      "aPity": 10,
+      "includeRegistry": true,
+      "tiers": {
+        "S": [
+          {"id": "crimson_edge", "weight": 4, "items": [{"item": "minecraft:diamond_sword", "name": "Crimson Edge", "enchantments": {"minecraft:sharpness": 12, "minecraft:looting": 4, "minecraft:unbreaking": 5}}]},
+          {"id": "stellar_excavator", "weight": 4, "items": [{"item": "minecraft:diamond_pickaxe", "name": "Stellar Excavator", "enchantments": {"minecraft:efficiency": 15, "minecraft:fortune": 7, "minecraft:unbreaking": 5}}]},
+          {"id": "arc_bow", "weight": 4, "items": [{"item": "minecraft:bow", "name": "Arc Bow", "enchantments": {"minecraft:power": 12, "minecraft:punch": 3, "minecraft:unbreaking": 5}}]},
+          {"id": "elytra", "items": [{"item": "minecraft:elytra"}]}
+        ],
+        "A": [
+          {"id": "diamonds", "items": [{"item": "minecraft:diamond", "min": 2, "max": 5}]},
+          {"id": "emeralds", "items": [{"item": "minecraft:emerald", "min": 4, "max": 8}]},
+          {"id": "shulker_shell", "items": [{"item": "minecraft:shulker_shell", "max": 2}]}
+        ],
+        "B": [
+          {"id": "iron", "items": [{"item": "minecraft:iron_ingot", "min": 8, "max": 16}]},
+          {"id": "gold", "items": [{"item": "minecraft:gold_ingot", "min": 4, "max": 8}]},
+          {"id": "redstone", "items": [{"item": "minecraft:redstone", "min": 8, "max": 20}]}
+        ]
+      }
+    },
+    "builder": {
+      "coins": 2250,
+      "sRate": 50,
+      "aRate": 1395,
+      "sPity": 60,
+      "aPity": 10,
+      "tiers": {
+        "S": [
+          {"id": "luminous_facade", "items": [{"item": "minecraft:quartz_block", "meta": 2, "min": 48, "max": 64}, {"item": "minecraft:sea_lantern", "min": 24, "max": 32}, {"item": "minecraft:stained_glass", "meta": 3, "min": 32, "max": 64}]},
+          {"id": "bold_facade", "items": [{"item": "minecraft:concrete", "meta": 9, "min": 48, "max": 64}, {"item": "minecraft:concrete", "meta": 15, "min": 48, "max": 64}, {"item": "minecraft:glowstone", "min": 24, "max": 32}]}
+        ],
+        "A": [
+          {"id": "nether_masonry", "items": [{"item": "minecraft:nether_brick", "min": 32, "max": 64}, {"item": "minecraft:quartz_block", "min": 16, "max": 32}, {"item": "minecraft:glowstone", "min": 8, "max": 16}]},
+          {"id": "terracotta", "items": [{"item": "minecraft:stained_hardened_clay", "meta": 9, "min": 32, "max": 64}, {"item": "minecraft:hardened_clay", "min": 16, "max": 32}, {"item": "minecraft:glass", "min": 16, "max": 32}]}
+        ],
+        "B": [
+          {"id": "stonework", "items": [{"item": "minecraft:stonebrick", "min": 32, "max": 64}, {"item": "minecraft:glass", "min": 16, "max": 32}, {"item": "minecraft:cobblestone_wall", "min": 16, "max": 32}]},
+          {"id": "carpentry", "items": [{"item": "minecraft:log", "meta": 1, "min": 16, "max": 24}, {"item": "minecraft:planks", "meta": 1, "min": 32, "max": 64}, {"item": "minecraft:glass_pane", "min": 16, "max": 32}]},
+          {"id": "sandstone", "items": [{"item": "minecraft:sandstone", "min": 32, "max": 64}, {"item": "minecraft:sandstone", "meta": 2, "min": 16, "max": 32}, {"item": "minecraft:glass", "min": 16, "max": 32}]}
+        ]
+      }
+    },
+    "expedition": {
+      "coins": 2750,
+      "sRate": 50,
+      "aRate": 1395,
+      "sPity": 60,
+      "aPity": 10,
+      "tiers": {
+        "S": [
+          {"id": "end_explorer", "items": [{"item": "minecraft:ender_chest"}, {"item": "minecraft:ender_pearl", "min": 8, "max": 16}, {"item": "minecraft:shulker_shell", "min": 2, "max": 4}]},
+          {"id": "emergency_cache", "items": [{"item": "minecraft:totem_of_undying"}, {"item": "minecraft:golden_apple", "meta": 1, "max": 2}, {"item": "minecraft:golden_carrot", "min": 16, "max": 24}]}
+        ],
+        "A": [
+          {"id": "cave_kit", "items": [{"item": "minecraft:golden_apple", "min": 2, "max": 4}, {"item": "minecraft:golden_carrot", "min": 16, "max": 32}, {"item": "minecraft:torch", "min": 48, "max": 64}]},
+          {"id": "wayfinder", "items": [{"item": "minecraft:compass"}, {"item": "minecraft:map", "min": 2, "max": 4}, {"item": "minecraft:ender_pearl", "min": 4, "max": 8}, {"item": "minecraft:cooked_beef", "min": 16, "max": 32}]}
+        ],
+        "B": [
+          {"id": "trail_rations", "items": [{"item": "minecraft:cooked_beef", "min": 16, "max": 32}, {"item": "minecraft:bread", "min": 12, "max": 24}, {"item": "minecraft:torch", "min": 24, "max": 48}]},
+          {"id": "ranger", "items": [{"item": "minecraft:arrow", "min": 32, "max": 64}, {"item": "minecraft:cooked_chicken", "min": 16, "max": 24}, {"item": "minecraft:leather", "min": 6, "max": 12}]},
+          {"id": "underground", "items": [{"item": "minecraft:torch", "min": 32, "max": 64}, {"item": "minecraft:ladder", "min": 16, "max": 32}, {"item": "minecraft:cooked_porkchop", "min": 16, "max": 24}]}
+        ]
+      }
+    }
+  }
+}

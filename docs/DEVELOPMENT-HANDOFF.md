@@ -1,0 +1,34 @@
+# Development handoff
+
+## Source and compatibility
+
+The source baseline is the upstream `1.12.2-0.9.0` Git tag at `e48af69c19b606b8fcc7f8240e2042489156b9c1`, licensed under GPL version 2. The project compiles against Forge `14.23.5.2847`, MCP snapshot `20171003`, and pinned ForgeGradle `2.3-20210802.170449-48`. The Gradle wrapper uses 4.10.3 and verifies the distribution hash.
+
+The supplied JAR has the CurseForge port's version string and includes additional bytecode changes. The source ports its hourly village vendor stock with the original `GG2NextVendorStockRotation` and `GG2PendingVendorSigns` keys. It also preserves the four-coin default per 50,000 FE sold, existing inventory fixes, quieter logging, and distinct dragon loot entries. Existing pricing CSVs and account files continue to use the upstream format.
+
+The new block and item are both `universalcoins:research_terminal`. Its horizontal block state stores the keyboard face. The recipe takes the copper ingot at `libvulpes:productingot` metadata 4 and is loaded when LibVulpes is installed.
+
+## Research config
+
+The bundled defaults live at `assets/universalcoins/research/defaults.json`. The server copies them to `config/universalcoins-research.json` only if the file is absent. A reboot loads changes. Keep backup copies of local adjustments when updating the defaults manually.
+
+- Banner IDs are `weapons`, `abilities`, `rocketry`, `modded`, `builder`, and `expedition`.
+- Each banner accepts `enabled`, `coins`, `sRate`, `aRate`, `sPity`, and `aPity`. Rates are basis points out of 10,000. Rank B takes the remainder.
+- The `tiers` object has `S`, `A`, and `B` entry arrays. An entry has a unique `id`, a relative `weight`, and one to four `items`. Each item has a namespaced `item` ID, optional `meta`, and optional `min` and `max` quantities. Set `optional` on an item to skip its entire entry when it is absent. Configuring an invalid required item or leaving any tier empty disables the banner.
+- For weapons, abilities, and modded research, `includeRegistry` includes native variants from compatible loaded mods. Ability tiers come from native totem rarities. `excludedItems` accepts an exact item ID or `namespace:*`.
+- The modded banner supports a display `name` and an `enchantments` object for damageable gear. Enchantments must apply to the item, work together, and have levels 1 through 20. The reward format has no raw NBT field. The registry catalog skips creative and unbreakable variants and filters out items carrying stored entity or block-entity data.
+- `historyLimit` caps each player's history at 1 through 100 individual pulls.
+
+## Payment and persistence
+
+The menu validates the current server-side container, terminal block, player, distance, session, and next request number. The card slot uses the same existing Universal Accounts account number and verifies its owner. The inventory plan reserves all outputs and physical change before the account debit and inventory update. Failed capacity checks keep the same pending rolls for that banner so a repeated attempt cannot reroll for free.
+
+The purchase uses one in-game payment source for the entire batch. Pity, history, the saved card slot, and any pending roll seed live in the player's Forge-persisted NBT under `universalcoins:research`. Cards and inventory are saved with the player. Card balances use the original separate Universal Accounts world data. Normal saving and restart preserve both, and a process or disk failure between the two files can still split a card transaction.
+
+## Verification
+
+All six unit tests passed. They cover rank boundaries, guarantees, batch resets, invalid rates, and request serialization.
+
+The packaged JAR started on dedicated Forge 14.23.5.2860 with Java 8, both alone and with Advanced Rocketry 2.0.0-17, LibVulpes 0.4.2-25, Everlasting Abilities 1.5.3, and Cyclops Core 1.6.7. A temporary server-side test fixture used the supplied trade price files. It verified the ingredient recipe with all five coins, genuine totem NBT, enchanted gear durability, exact coin change, card ownership, ten-pulls, the 60th-pull guarantee, full-inventory refusal, card return, history after saving and reloading player data, and duplicate-request rejection. The fixture is excluded from the release JAR.
+
+The full CleanroomMC, Java 25, and Celeritas client setup still needs an in-game check.

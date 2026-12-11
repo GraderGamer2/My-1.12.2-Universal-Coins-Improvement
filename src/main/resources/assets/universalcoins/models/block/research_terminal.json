@@ -1,0 +1,12 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "particle": "universalcoins:blocks/research_terminal",
+    "north": "universalcoins:blocks/research_terminal_front",
+    "east": "universalcoins:blocks/research_terminal",
+    "south": "universalcoins:blocks/research_terminal",
+    "west": "universalcoins:blocks/research_terminal",
+    "up": "universalcoins:blocks/research_terminal",
+    "down": "universalcoins:blocks/research_terminal"
+  }
+}

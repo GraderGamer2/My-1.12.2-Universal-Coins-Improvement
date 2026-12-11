@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "libvulpes" }
+  ],
+  "pattern": ["IRI", "GCG", " U "],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:repeater" },
+    "G": { "item": "minecraft:glass_pane" },
+    "C": [
+      { "item": "universalcoins:iron_coin" },
+      { "item": "universalcoins:gold_coin" },
+      { "item": "universalcoins:emerald_coin" },
+      { "item": "universalcoins:diamond_coin" },
+      { "item": "universalcoins:obsidian_coin" }
+    ],
+    "U": { "item": "libvulpes:productingot", "data": 4 }
+  },
+  "result": { "item": "universalcoins:research_terminal" }
+}

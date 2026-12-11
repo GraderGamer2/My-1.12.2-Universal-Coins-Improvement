@@ -1,0 +1,101 @@
+name: Build Universal Coins
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universal-coins-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: universal-coins-forge-${{ runner.os }}-${{ hashFiles('build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: universal-coins-forge-${{ runner.os }}-
+      - name: Set up Forge, test, and build
+        run: ./gradlew --no-daemon setupCiWorkspace build
+      - name: Verify playable JAR
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/^version = '\\([^']*\\)'$/\\1/p" build.gradle)
+          [[ $version =~ ^1\.12\.2-[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          jar="build/libs/UniversalCoins-${version}.jar"
+          unzip -tq "$jar"
+          unzip -p "$jar" mcmod.info | jq -e --arg version "$version" '.[0].modid == "universalcoins" and .[0].version == $version'
+          jar tf "$jar" > published-entries.txt
+          grep -Fxq universalcoins/research/ResearchTerminal.class published-entries.txt
+          grep -Fxq assets/universalcoins/textures/blocks/research_terminal_front.png published-entries.txt
+          sha=$(sha256sum "$jar" | cut -d' ' -f1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "checksum=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UniversalCoins-${{ steps.package.outputs.version }}
+          path: build/libs/UniversalCoins-${{ steps.package.outputs.version }}.jar
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: UniversalCoins-${{ needs.build.outputs.version }}
+          path: release
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CHECKSUM: ${{ needs.build.outputs.checksum }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            exit 0
+          fi
+          existing=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
+          if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
+            echo "The existing tag refers to a different commit." >&2
+            exit 1
+          fi
+          jar="UniversalCoins-$VERSION.jar"
+          echo "$CHECKSUM  release/$jar" | sha256sum --check
+          awk -v title="## $VERSION" '$0 == title { emit = 1; next } /^## / && emit { exit } emit' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          echo >> release-notes.md
+          printf 'SHA-256: `%s`\n' "$CHECKSUM" >> release-notes.md
+          gh release create "$tag" "release/$jar" --target "$GITHUB_SHA" --title "Universal Coins $VERSION" --notes-file release-notes.md --latest
